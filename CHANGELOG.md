@@ -4,7 +4,7 @@ Versions are `MAJOR.MINOR.PATCH`: a new major (v1, v2) for big upgrades, minor (
 
 ## Version 2.10.2 — 2026-11-29
 
-- **The sidebar button has moved into the sidebar.** It now sits at the top of the sidebar and hides it. While the sidebar is hidden, the same button is at the left of the top bar and brings it back. On a phone, the button at the top of the drawer closes it.
+- **The sidebar button has moved into the sidebar.** It now sits at the top right of the sidebar and hides it. While the sidebar is hidden, the same button is at the left of the top bar and brings it back. On a phone, the button at the top right of the drawer closes it.
 - The Privacy Policy, Terms of Service and home page footer now name the business that runs mythings.
 
 ## Version 2.10.1 — 2026-11-29

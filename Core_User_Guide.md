@@ -188,7 +188,7 @@ From top to bottom:
 
 **Choosing which views show.** Inbox, Today, Logbook and Trash are always there. Upcoming, Anytime, Someday and Overdue show to start with, and Deadlines and Task Notes don't; turn any of these six on or off in [Settings → Sidebar](#164-sidebar). The choice is saved to your account, so all your devices match. A view you hide is still there: open it from [Quick Find](#12-finding-things-quick-find) by typing its name.
 
-On a computer you can drag the sidebar's right edge to make it wider or narrower (double-click the edge to reset it); the width is remembered on that device. The **sidebar button** at the top left of the sidebar hides it. While the sidebar is hidden, the same button sits at the left of the top bar and brings it back.
+On a computer you can drag the sidebar's right edge to make it wider or narrower (double-click the edge to reset it); the width is remembered on that device. The **sidebar button** at the top right of the sidebar hides it. While the sidebar is hidden, the same button sits at the left of the top bar and brings it back.
 
 ### 2.2 The main pane
 
@@ -1075,7 +1075,7 @@ mythings works just as well on a phone. Install it to your home screen for the b
 </tr>
 </table>
 
-- The sidebar is a **drawer**: open it with the button at the top left. To close it, tap the same button at the top of the drawer, tap outside it, or choose a list.
+- The sidebar is a **drawer**: open it with the button at the top left. To close it, tap the same button at the top right of the drawer, tap outside it, or choose a list.
 - The floating **+** adds a task.
 - **Tap** a row to open it.
 - **Swipe right** on a row to open When. **Swipe left** to delete it (it asks first, and offers Undo).

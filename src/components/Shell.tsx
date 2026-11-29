@@ -147,7 +147,7 @@ export function Shell() {
 														drawerOpen ? "translate-none" : "-translate-x-full"
 													} ${collapsed ? "md:hidden" : ""}`}
 												>
-													<div className="flex min-h-11 shrink-0 items-center px-3">
+													<div className="flex min-h-11 shrink-0 items-center justify-end px-3">
 														<button
 															ref={hideButton}
 															type="button"

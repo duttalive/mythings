@@ -276,6 +276,11 @@ test.describe("desktop sidebar", () => {
 			.getByRole("link", { name: "Inbox" })
 			.boundingBox();
 		expect(box && inbox && box.y + box.height <= inbox.y).toBe(true);
+		const side = await sidebar.boundingBox();
+		// At the right end of the row, away from the lists' icons.
+		expect(
+			box && side && side.x + side.width - (box.x + box.width),
+		).toBeLessThan(20);
 
 		await hide.click();
 		await expect(sidebar).toBeHidden();
