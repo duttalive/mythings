@@ -2,6 +2,10 @@
 
 Versions are `MAJOR.MINOR.PATCH`: a new major (v1, v2) for big upgrades, minor (1.1.0) for features and bug fixes, patch (1.0.1) for small changes. This file is shown at [/changelog](https://mythings.dynocoder.com/changelog); `pnpm release` adds each new entry (see CLAUDE.md).
 
+## Version 2.10.1 — 2026-11-29
+
+- **Reorder your tabs.** On a computer, drag a tab left or right along the tab strip to put it where you want; the other tabs slide out of the way, and Esc puts it back. From the keyboard, ⌥⇧⌘← / ⌥⇧⌘→ (Ctrl+Alt+Shift+← / → on Windows and Linux) moves the tab you're in. Tabs keep their order after a reload.
+
 ## Version 2.10.0 — 2026-11-29
 
 No more passwords. You sign in, and sign up, with a code or link we email you.
