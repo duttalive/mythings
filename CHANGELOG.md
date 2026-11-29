@@ -2,6 +2,17 @@
 
 Versions are `MAJOR.MINOR.PATCH`: a new major (v1, v2) for big upgrades, minor (1.1.0) for features and bug fixes, patch (1.0.1) for small changes. This file is shown at [/changelog](https://mythings.dynocoder.com/changelog); `pnpm release` adds each new entry (see CLAUDE.md).
 
+## Version 2.10.0 — 2026-11-29
+
+No more passwords. You sign in, and sign up, with a code or link we email you.
+
+- **Sign in by email.** Enter your email and choose **Continue with email**. The email has a **Sign in** button and a 6-digit code: open the link, or type the code where you asked for it (handy when your email is on your phone and you're on a computer). The link only signs you in when you press its button.
+- **Signing up** takes your name and email, then the code or link; there's no password to choose. Signing in with an email that has no account yet creates one and asks what to call you.
+- **Already have a password?** It still works for now under **Sign in with a password**, but it can no longer be changed or reset, and passwords are going away in a coming update. Forgot it? Just sign in with an emailed code.
+- **End-to-end encryption has its own passphrase.** Turning encryption on asks you to choose an encryption passphrase, separate from how you sign in; new devices ask for it once. If you turned encryption on before, your passphrase is your password. You can change it with **Change passphrase…** in Settings → Security, and if you forget it, your recovery key opens your tasks and lets you choose a new one.
+- **Confirm it's you.** Turning encryption on or off, changing the passphrase or making a new recovery key asks you to confirm with an emailed code if you signed in a while ago.
+- The Privacy Policy is updated to describe sign-in codes and the encryption passphrase.
+
 ## Version 2.9.4 — 2026-11-27
 
 A polish pass across the whole app. Nothing works differently; it just looks and feels more consistent.
