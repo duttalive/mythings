@@ -2,6 +2,16 @@
 
 Versions are `MAJOR.MINOR.PATCH`: a new major (v1, v2) for big upgrades, minor (1.1.0) for features and bug fixes, patch (1.0.1) for small changes. This file is shown at [/changelog](https://mythings.dynocoder.com/changelog); `pnpm release` adds each new entry (see CLAUDE.md).
 
+## Version 2.11.0 — 2026-11-29
+
+Sign in with Google, and goodbye to passwords.
+
+- **Continue with Google.** The sign-in and sign-up pages have a Continue with Google button. The first time, it creates your mythings account from your Google name and email; after that, it signs you straight in. mythings receives only your name, your email address and an ID for your Google account.
+- **Already have an account?** If it uses your Gmail address (or an address your work or school manages with Google), Continue with Google signs you in to it. Otherwise, sign in with an emailed code and choose **Connect Google…** in Settings → Account. You can disconnect it there too.
+- **Passwords are gone.** Everyone now signs in with an emailed code or with Google; there's nothing to remember or reset.
+- **End-to-end encryption is unchanged.** If you turned it on while you had a password, that password is still your encryption passphrase until you change it in Settings → Security.
+- The Privacy Policy describes signing in with Google.
+
 ## Version 2.10.2 — 2026-11-29
 
 - **The sidebar button has moved into the sidebar.** It now sits at the top right of the sidebar and hides it. While the sidebar is hidden, the same button is at the left of the top bar and brings it back. On a phone, the button at the top right of the drawer closes it.
