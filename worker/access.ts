@@ -5,10 +5,7 @@
 import type { Context } from "hono";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { ulid } from "ulid";
-import type { AppEnv, UserRow } from "./types";
-
-// Users created through Access have no password; this never matches a hash.
-const NO_PASSWORD = "!";
+import { type AppEnv, NO_PASSWORD, type UserRow } from "./types";
 
 const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 

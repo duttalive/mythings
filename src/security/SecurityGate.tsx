@@ -1,5 +1,5 @@
 // Shows the app only once this device can read the account's text (SPEC
-// §8.5): asks for the password (or the recovery key) on a device that hasn't
+// §8.5): asks for the encryption passphrase (or the recovery key) on a device that hasn't
 // got the encryption key yet, and for the passcode on a locked device. Also
 // locks a device with a passcode after a while away.
 
@@ -10,6 +10,7 @@ import {
 	useId,
 	useState,
 } from "react";
+import { MIN_PASSPHRASE_LENGTH } from "../../shared/crypto/password";
 import { ApiError } from "../api";
 import { useAuth } from "../auth/AuthGate";
 import { PasswordInput } from "../components/PasswordInput";
@@ -25,12 +26,12 @@ import {
 	forgetKeys,
 	isRecoveryKey,
 	newRecoveryKey,
-	refreshPasswordWrap,
+	PassphraseTooShort,
 	takeTypedKeys,
 	unlockWithKeys,
-	unlockWithPassword,
+	unlockWithPassphrase,
 	unlockWithRecovery,
-	WrongPassword,
+	WrongPassphrase,
 	WrongRecoveryKey,
 } from "../crypto/account";
 import { openWithPasscode, usableKey } from "../crypto/deviceKeys";
@@ -43,7 +44,9 @@ import {
 	useCryptoState,
 } from "../crypto/session";
 import { autoLockMs } from "./autoLock";
+import { useRecentSignIn } from "./ConfirmByEmail";
 import { RecoveryKeyCard } from "./RecoveryKeyCard";
+import { NewPassphraseFields } from "./SecuritySettings";
 
 const inputClass = largeInputClass;
 const primaryClass = largeButtonClass;
@@ -53,7 +56,8 @@ export function SecurityGate({ children }: { children: ReactNode }) {
 	const crypto = useCryptoState();
 	const [checked, setChecked] = useState(false);
 
-	// Load this device's key; right after signing in, the password just typed opens it.
+	// Load this device's key; right after signing in with a password, that
+	// password opens an account whose passphrase is still its password.
 	useEffect(() => {
 		let cancelled = false;
 		setChecked(false);
@@ -61,14 +65,8 @@ export function SecurityGate({ children }: { children: ReactNode }) {
 			await startCrypto(user.id, user.encrypted);
 			const typed = takeTypedKeys(user.email);
 			const state = getCryptoState();
-			if (user.encrypted && typed) {
-				if (!state.key && !state.passcode)
-					await unlockWithKeys(user.id, typed.encKey).catch(() => false);
-				else if (state.key)
-					await refreshPasswordWrap(typed).catch((err) =>
-						console.warn("Couldn't update the encryption key", err),
-					);
-			}
+			if (user.encrypted && typed && !state.key && !state.passcode)
+				await unlockWithKeys(user.id, typed.encKey).catch(() => false);
 			if (!cancelled) setChecked(true);
 		})();
 		return () => {
@@ -169,12 +167,12 @@ function LockScreen() {
 		setBusy(false);
 		setPasscode("");
 		if (result.attemptsLeft <= 0) {
-			// Too many tries: this device forgot the key. The password opens it again.
+			// Too many tries: this device forgot the key. The passphrase opens it again.
 			await forgetKeys(user.id);
 			return;
 		}
 		setError(
-			`Wrong passcode. ${result.attemptsLeft} ${result.attemptsLeft === 1 ? "try" : "tries"} left before you'll need your password.`,
+			`Wrong passcode. ${result.attemptsLeft} ${result.attemptsLeft === 1 ? "try" : "tries"} left before you'll need your encryption passphrase.`,
 		);
 	}
 
@@ -219,62 +217,70 @@ function LockScreen() {
 					onClick={() => void forgetKeys(user.id)}
 					className={standaloneLinkClass}
 				>
-					Use your password instead
+					Use your encryption passphrase instead
 				</button>
 			</p>
 		</Screen>
 	);
 }
 
-type UnlockMode = "password" | "recovery" | "startOver";
+type UnlockMode = "passphrase" | "recovery" | "startOver";
 
-/** The account's password (or recovery key), on a device without the key. */
+/** The encryption passphrase (or recovery key), on a device without the key. */
 function UnlockScreen() {
 	const { user } = useAuth();
-	const [mode, setMode] = useState<UnlockMode>("password");
-	const [password, setPassword] = useState("");
+	const [mode, setMode] = useState<UnlockMode>("passphrase");
+	const [passphrase, setPassphrase] = useState("");
+	const [repeat, setRepeat] = useState("");
 	const [recovery, setRecovery] = useState("");
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [newKey, setNewKey] = useState<string | null>(null);
 	const [saved, setSaved] = useState(false);
-	const passwordId = useId();
+	const passphraseId = useId();
 	const recoveryId = useId();
 	const errorId = useId();
+	const { run, prompt } = useRecentSignIn();
 
 	async function submit(e: FormEvent) {
 		e.preventDefault();
 		setBusy(true);
 		setError(null);
 		try {
-			if (mode === "password") await unlockWithPassword(user, password);
+			if (mode === "passphrase") await unlockWithPassphrase(user, passphrase);
 			else if (mode === "recovery")
-				await unlockWithRecovery(user, password, recovery);
+				await run(() => unlockWithRecovery(user, recovery, passphrase));
 			else if (newKey && saved)
-				await enableEncryption(user, password, newKey, { newDataKey: true });
+				await run(async () => {
+					await enableEncryption(user, passphrase, newKey, {
+						newDataKey: true,
+					});
+				});
 		} catch (err) {
-			setBusy(false);
 			setError(
-				err instanceof WrongPassword
-					? mode === "password"
-						? "That password doesn't unlock your data. If you reset your password, use your recovery key."
-						: "That's not your current password."
+				err instanceof WrongPassphrase
+					? "That passphrase doesn't unlock your data. If you've forgotten it, use your recovery key."
 					: err instanceof WrongRecoveryKey
 						? "That recovery key doesn't match. Check it and try again."
-						: err instanceof ApiError && err.code === "wrong_password"
-							? "That's not your current password."
+						: err instanceof PassphraseTooShort
+							? `Use at least ${MIN_PASSPHRASE_LENGTH} characters for your new passphrase.`
 							: err instanceof ApiError && err.code === "too_many_attempts"
 								? "Too many attempts. Wait a minute and try again."
 								: "Couldn't unlock. Check your connection and try again.",
 			);
 		}
+		setBusy(false);
 	}
 
 	const switchTo = (next: UnlockMode) => {
 		setMode(next);
 		setError(null);
+		setPassphrase("");
+		setRepeat("");
 		if (next === "startOver") setNewKey(newRecoveryKey());
 	};
+
+	const choosing = mode !== "passphrase";
 
 	return (
 		<Screen
@@ -283,89 +289,105 @@ function UnlockScreen() {
 			}
 		>
 			<p className="mt-2 text-center text-sm text-[var(--fg-muted)]">
-				{mode === "password"
-					? "Your tasks are end-to-end encrypted. Enter your password to read them on this device."
+				{mode === "passphrase"
+					? "Your tasks are end-to-end encrypted. Enter your encryption passphrase to read them on this device. If you turned on encryption before passphrases existed, it's your password."
 					: mode === "recovery"
-						? "Enter the recovery key you saved when you turned on encryption, and your current password."
-						: "Without your old password or recovery key, your encrypted tasks can't be read by anyone, including us. You can keep using mythings with a new key; anything that can't be read will show a lock."}
+						? "Enter the recovery key you saved when you turned on encryption, and choose a new encryption passphrase."
+						: "Without your passphrase or recovery key, your encrypted tasks can't be read by anyone, including us. You can keep using mythings with a new key; anything that can't be read will show a lock."}
 			</p>
-			<form onSubmit={submit} className="mt-8 flex flex-col gap-4" noValidate>
-				<input
-					type="email"
-					autoComplete="username"
-					value={user.email}
-					readOnly
-					hidden
-				/>
-				{mode === "recovery" && (
-					<div className="flex flex-col gap-1.5">
-						<label htmlFor={recoveryId} className="text-sm font-medium">
-							Recovery key
-						</label>
-						<input
-							id={recoveryId}
-							autoComplete="off"
-							spellCheck={false}
-							value={recovery}
-							onChange={(e) => setRecovery(e.target.value)}
-							placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
-							className={`${inputClass} font-mono`}
+			{prompt ? (
+				<div className="mt-6">{prompt}</div>
+			) : (
+				<form onSubmit={submit} className="mt-8 flex flex-col gap-4" noValidate>
+					<input
+						type="email"
+						autoComplete="username"
+						value={user.email}
+						readOnly
+						hidden
+					/>
+					{mode === "recovery" && (
+						<div className="flex flex-col gap-1.5">
+							<label htmlFor={recoveryId} className="text-sm font-medium">
+								Recovery key
+							</label>
+							<input
+								id={recoveryId}
+								autoComplete="off"
+								spellCheck={false}
+								value={recovery}
+								onChange={(e) => setRecovery(e.target.value)}
+								placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
+								className={`${inputClass} font-mono`}
+							/>
+						</div>
+					)}
+					{mode === "startOver" && newKey && (
+						<RecoveryKeyCard
+							recoveryKey={newKey}
+							saved={saved}
+							onSavedChange={setSaved}
 						/>
-					</div>
-				)}
-				{mode === "startOver" && newKey && (
-					<RecoveryKeyCard
-						recoveryKey={newKey}
-						saved={saved}
-						onSavedChange={setSaved}
-					/>
-				)}
-				<div className="flex flex-col gap-1.5">
-					<label htmlFor={passwordId} className="text-sm font-medium">
-						{mode === "password" ? "Password" : "Current password"}
-					</label>
-					<PasswordInput
-						id={passwordId}
-						autoComplete="current-password"
-						value={password}
-						onChange={(e) => setPassword(e.target.value)}
-						aria-describedby={error ? errorId : undefined}
-						className={inputClass}
-					/>
-				</div>
-				{error && (
-					<p id={errorId} role="alert" className={errorClass}>
-						{error}
-					</p>
-				)}
-				<button
-					type="submit"
-					disabled={
-						busy ||
-						password === "" ||
-						(mode === "recovery" && !isRecoveryKey(recovery)) ||
-						(mode === "startOver" && !saved)
-					}
-					aria-busy={busy}
-					className={primaryClass}
-				>
-					{mode === "startOver"
-						? busy
-							? "Starting over…"
-							: "Start over"
-						: busy
-							? "Unlocking…"
-							: "Unlock"}
-				</button>
-			</form>
+					)}
+					{choosing ? (
+						<NewPassphraseFields
+							label="New encryption passphrase"
+							value={passphrase}
+							repeat={repeat}
+							onChange={setPassphrase}
+							onRepeatChange={setRepeat}
+							describedBy={error ? errorId : undefined}
+						/>
+					) : (
+						<div className="flex flex-col gap-1.5">
+							<label htmlFor={passphraseId} className="text-sm font-medium">
+								Encryption passphrase
+							</label>
+							<PasswordInput
+								id={passphraseId}
+								autoComplete="current-password"
+								value={passphrase}
+								onChange={(e) => setPassphrase(e.target.value)}
+								aria-describedby={error ? errorId : undefined}
+								className={inputClass}
+							/>
+						</div>
+					)}
+					{error && (
+						<p id={errorId} role="alert" className={errorClass}>
+							{error}
+						</p>
+					)}
+					<button
+						type="submit"
+						disabled={
+							busy ||
+							passphrase === "" ||
+							(choosing && passphrase !== repeat) ||
+							(mode === "recovery" && !isRecoveryKey(recovery)) ||
+							(mode === "startOver" && !saved)
+						}
+						aria-busy={busy}
+						className={primaryClass}
+					>
+						{mode === "startOver"
+							? busy
+								? "Starting over…"
+								: "Start over"
+							: busy
+								? "Unlocking…"
+								: "Unlock"}
+					</button>
+				</form>
+			)}
 			<div className="mt-6 flex flex-col items-center gap-2 text-sm">
-				{mode !== "password" && (
+				{mode !== "passphrase" && (
 					<button
 						type="button"
-						onClick={() => switchTo("password")}
+						onClick={() => switchTo("passphrase")}
 						className={standaloneLinkClass}
 					>
-						Use my password
+						Use my passphrase
 					</button>
 				)}
 				{mode !== "recovery" && (

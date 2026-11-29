@@ -1,5 +1,6 @@
-// Account-level encryption flows (SPEC §8.5): password keys for signing in,
-// turning encryption on and off, unlocking a device, the recovery key.
+// Account-level encryption flows (SPEC §8.5): the encryption passphrase,
+// turning encryption on and off, unlocking a device, the recovery key, and
+// password keys for accounts that still sign in with a password.
 
 import {
 	generateDataKey,
@@ -10,11 +11,13 @@ import {
 import {
 	type AccountKeys,
 	deriveAccountKeys,
-	MIN_PASSWORD_LENGTH,
+	derivePassphraseKey,
+	MIN_PASSPHRASE_LENGTH,
+	newPassphraseSalt,
 	normalizeEmail,
 } from "../../shared/crypto/password";
 import type { KeyBundle, Me } from "../../shared/schema";
-import { ApiError, api } from "../api";
+import { api } from "../api";
 import {
 	forgetDeviceKey,
 	loadDeviceRecord,
@@ -24,6 +27,7 @@ import {
 } from "./deviceKeys";
 import { getCryptoState, setEncrypted, setKey } from "./session";
 
+/** Seals under the passphrase (once the password, hence the name). */
 const PASSWORD_AAD = "dk.password";
 const RECOVERY_AAD = "dk.recovery";
 
@@ -33,8 +37,8 @@ const RECOVERY_AAD = "dk.recovery";
 /**
  * Until this date, a device that hasn't seen an account upgraded also sends
  * the password itself when signing in, so accounts last used before 2.0.0
- * can upgrade (shared/schema.ts `credentialsSchema`). After it, they use
- * Forgot password.
+ * can upgrade (shared/schema.ts `credentialsSchema`). After it, they sign
+ * in by email.
  */
 const LEGACY_SIGN_IN_UNTIL = Date.UTC(2027, 5, 1);
 const UPGRADED_KEY = "mythings:upgraded";
@@ -74,25 +78,14 @@ export async function needsLegacy(email: string): Promise<boolean> {
 /** Keys from the password just typed, kept in memory to unlock encryption after signing in. */
 let typed: (AccountKeys & { email: string }) | null = null;
 
-export class PasswordTooShort extends Error {}
-
 /** Derives the keys for a password typed now, and remembers them for unlocking. */
-export async function passwordKeys(
+async function passwordKeys(
 	email: string,
 	password: string,
 ): Promise<AccountKeys> {
 	const keys = await deriveAccountKeys(email, password);
 	typed = { ...keys, email: normalizeEmail(email) };
 	return keys;
-}
-
-/** Keys for a brand-new password (checks its length first: the server can't any more). */
-export function newPasswordKeys(
-	email: string,
-	password: string,
-): Promise<AccountKeys> {
-	if (password.length < MIN_PASSWORD_LENGTH) throw new PasswordTooShort();
-	return passwordKeys(email, password);
 }
 
 /** The keys from the password typed to sign in, once (they're dropped after). */
@@ -116,18 +109,6 @@ export async function signIn(email: string, password: string): Promise<Me> {
 	});
 	await markUpgraded(email);
 	return user;
-}
-
-/** Re-typed password for a sensitive change: the body fields the server checks. */
-export async function confirmBody(email: string, password: string) {
-	const keys = await deriveAccountKeys(email, password);
-	return {
-		keys,
-		body: {
-			password: keys.authKey,
-			...((await needsLegacy(email)) && { legacyPassword: password }),
-		},
-	};
 }
 
 // ---------------------------------------------------------------------------
@@ -215,82 +196,122 @@ async function keepOnDevice(
 	setKey(await usableKey(raw), passcode ? true : record?.mode === "passcode");
 }
 
-async function bundle(
-	raw: Uint8Array<ArrayBuffer>,
-	encKey: CryptoKey,
-	recovery: string,
-) {
-	const recoveryBytes = decodeRecovery(recovery);
-	if (!recoveryBytes) throw new Error("Bad recovery key");
+export class PassphraseTooShort extends Error {}
+export class WrongPassphrase extends Error {}
+export class WrongRecoveryKey extends Error {}
+
+/** A new passphrase's salt and key (checks its length first: nobody else can). */
+async function newPassphrase(passphrase: string) {
+	if (passphrase.length < MIN_PASSPHRASE_LENGTH) throw new PassphraseTooShort();
+	const passphraseSalt = newPassphraseSalt();
 	return {
-		version: 1 as const,
-		wrappedByPassword: await wrapKey(raw, encKey, PASSWORD_AAD),
-		wrappedByRecovery: await wrapKey(
-			raw,
-			await recoveryKek(recoveryBytes),
-			RECOVERY_AAD,
-		),
+		passphraseSalt,
+		key: await derivePassphraseKey(passphrase, passphraseSalt),
 	};
 }
 
-/**
- * Turns encryption on (or replaces the keys, for `startOver`) with a
- * recovery key the person has already saved. Existing text is encrypted by
- * `reconcileEncryption` once this returns.
- */
-export async function enableEncryption(
-	user: Me,
-	password: string,
-	recovery: string,
-	options: { newDataKey?: boolean } = {},
-): Promise<Me> {
-	const { keys, body } = await confirmBody(user.email, password);
-	const current = getCryptoState().key;
-	const dataKey =
-		!options.newDataKey && current ? current : await generateDataKey();
-	const raw = await rawOf(dataKey);
-	const updated = await api<Me>("/keys", {
-		method: "PUT",
-		body: { ...body, ...(await bundle(raw, keys.encKey, recovery)) },
-	});
-	await markUpgraded(user.email);
-	await keepOnDevice(user.id, raw);
-	setEncrypted(true);
-	return updated;
-}
-
-/** A new recovery key for an encrypted account; the old one stops working. */
-export async function replaceRecoveryKey(
-	user: Me,
-	password: string,
-	recovery: string,
-): Promise<void> {
-	const key = getCryptoState().key;
-	if (!key) throw new Error("Locked");
-	await enableEncryption(user, password, recovery);
-}
-
-/** Turns encryption off; `reconcileEncryption` then writes the text back as plain text. */
-export async function disableEncryption(
-	user: Me,
-	password: string,
-): Promise<Me> {
-	const { body } = await confirmBody(user.email, password);
-	const updated = await api<Me>("/keys/disable", { method: "POST", body });
-	setEncrypted(false);
-	return updated;
+async function sealForRecovery(raw: Uint8Array<ArrayBuffer>, recovery: string) {
+	const bytes = decodeRecovery(recovery);
+	if (!bytes) throw new Error("Bad recovery key");
+	return wrapKey(raw, await recoveryKek(bytes), RECOVERY_AAD);
 }
 
 async function fetchBundle(): Promise<KeyBundle> {
 	return api<KeyBundle>("/keys");
 }
 
-/** Opens the data key with the password's key (signing in on a new device). */
+/** The key a typed passphrase gives for these keys (version 1: from the email). */
+async function passphraseKek(
+	email: string,
+	bundle: KeyBundle,
+	passphrase: string,
+): Promise<CryptoKey> {
+	return bundle.version === 2
+		? derivePassphraseKey(passphrase, bundle.passphraseSalt)
+		: (await deriveAccountKeys(email, passphrase)).encKey;
+}
+
+/**
+ * Turns encryption on (or replaces the keys, for `newDataKey`: starting
+ * over) with a new passphrase and a recovery key the person has already
+ * saved. Existing text is encrypted by `reconcileEncryption` once this
+ * returns. Needs a recent sign-in (`reauth_required`).
+ */
+export async function enableEncryption(
+	user: Me,
+	passphrase: string,
+	recovery: string,
+	options: { newDataKey?: boolean } = {},
+): Promise<Me> {
+	const { passphraseSalt, key } = await newPassphrase(passphrase);
+	const current = getCryptoState().key;
+	const dataKey =
+		!options.newDataKey && current ? current : await generateDataKey();
+	const raw = await rawOf(dataKey);
+	const updated = await api<Me>("/keys", {
+		method: "PUT",
+		body: {
+			version: 2,
+			passphraseSalt,
+			wrappedByPassword: await wrapKey(raw, key, PASSWORD_AAD),
+			wrappedByRecovery: await sealForRecovery(raw, recovery),
+		} satisfies KeyBundle,
+	});
+	await keepOnDevice(user.id, raw);
+	setEncrypted(true);
+	return updated;
+}
+
+/** A new recovery key for an encrypted account; the old one stops working. The passphrase stays. */
+export async function replaceRecoveryKey(recovery: string): Promise<void> {
+	const key = getCryptoState().key;
+	if (!key) throw new Error("Locked");
+	const bundle = await fetchBundle();
+	await api("/keys", {
+		method: "PUT",
+		body: {
+			...bundle,
+			wrappedByRecovery: await sealForRecovery(await rawOf(key), recovery),
+		} satisfies KeyBundle,
+	});
+}
+
+/** A new encryption passphrase, for a device that has the key open. */
+export async function changePassphrase(passphrase: string): Promise<void> {
+	const current = getCryptoState().key;
+	if (!current) throw new Error("Locked");
+	await rewrap(await rawOf(current), passphrase);
+}
+
+async function rewrap(raw: Uint8Array<ArrayBuffer>, passphrase: string) {
+	const { passphraseSalt, key } = await newPassphrase(passphrase);
+	await api("/keys/rewrap", {
+		method: "POST",
+		body: {
+			version: 2,
+			passphraseSalt,
+			wrappedByPassword: await wrapKey(raw, key, PASSWORD_AAD),
+		},
+	});
+}
+
+/** Turns encryption off; `reconcileEncryption` then writes the text back as plain text. */
+export async function disableEncryption(): Promise<Me> {
+	const updated = await api<Me>("/keys/disable", { method: "POST" });
+	setEncrypted(false);
+	return updated;
+}
+
+/**
+ * Right after signing in with a password: an account whose passphrase is
+ * still its password (version 1 keys) opens without asking again.
+ */
 export async function unlockWithKeys(
 	userId: string,
 	encKey: CryptoKey,
 ): Promise<boolean> {
 	const keys = await fetchBundle();
+	if (keys.version !== 1) return false;
 	try {
 		const raw = await unwrapKey(keys.wrappedByPassword, encKey, PASSWORD_AAD);
 		await keepOnDevice(userId, raw);
@@ -300,52 +321,35 @@ export async function unlockWithKeys(
 	}
 }
 
-/**
- * After a password reset on a device that still has the key open: seals the
- * data key under the new password, so other devices can unlock with it.
- */
-export async function refreshPasswordWrap(keys: AccountKeys): Promise<void> {
-	const key = getCryptoState().key;
-	if (!key) return;
-	const bundle = await fetchBundle();
-	try {
-		await unwrapKey(bundle.wrappedByPassword, keys.encKey, PASSWORD_AAD);
-		return;
-	} catch {}
-	await api("/keys/rewrap", {
-		method: "POST",
-		body: {
-			password: keys.authKey,
-			wrappedByPassword: await wrapKey(
-				await rawOf(key),
-				keys.encKey,
-				PASSWORD_AAD,
-			),
-		},
-	});
-}
-
-export class WrongPassword extends Error {}
-export class WrongRecoveryKey extends Error {}
-
-/** Unlocks this device with the account password. */
-export async function unlockWithPassword(
+/** Unlocks this device with the encryption passphrase. */
+export async function unlockWithPassphrase(
 	user: Me,
-	password: string,
+	passphrase: string,
 ): Promise<void> {
-	const keys = await deriveAccountKeys(user.email, password);
-	if (!(await unlockWithKeys(user.id, keys.encKey))) throw new WrongPassword();
+	const keys = await fetchBundle();
+	let raw: Uint8Array<ArrayBuffer>;
+	try {
+		raw = await unwrapKey(
+			keys.wrappedByPassword,
+			await passphraseKek(user.email, keys, passphrase),
+			PASSWORD_AAD,
+		);
+	} catch {
+		throw new WrongPassphrase();
+	}
+	await keepOnDevice(user.id, raw);
 }
 
 /**
- * Unlocks with the recovery key (after a password reset) and seals the data
- * key under the current password again, so the password works next time.
+ * Unlocks with the recovery key (a forgotten passphrase) and seals the data
+ * key under a new passphrase, so that works next time.
  */
 export async function unlockWithRecovery(
 	user: Me,
-	password: string,
 	recovery: string,
+	passphrase: string,
 ): Promise<void> {
+	if (passphrase.length < MIN_PASSPHRASE_LENGTH) throw new PassphraseTooShort();
 	const bytes = decodeRecovery(recovery);
 	if (!bytes) throw new WrongRecoveryKey();
 	const keys = await fetchBundle();
@@ -359,29 +363,8 @@ export async function unlockWithRecovery(
 	} catch {
 		throw new WrongRecoveryKey();
 	}
-	const account = await deriveAccountKeys(user.email, password);
-	try {
-		await api("/keys/rewrap", {
-			method: "POST",
-			body: {
-				password: account.authKey,
-				wrappedByPassword: await wrapKey(raw, account.encKey, PASSWORD_AAD),
-			},
-		});
-	} catch (err) {
-		if (err instanceof ApiError && err.code === "wrong_password")
-			throw new WrongPassword();
-		throw err;
-	}
+	await rewrap(raw, passphrase);
 	await keepOnDevice(user.id, raw);
-}
-
-/** The data key sealed under a new password, for changing it. */
-export async function wrapForPassword(
-	encKey: CryptoKey,
-): Promise<string | undefined> {
-	const key = getCryptoState().key;
-	return key ? wrapKey(await rawOf(key), encKey, PASSWORD_AAD) : undefined;
 }
 
 // ---------------------------------------------------------------------------

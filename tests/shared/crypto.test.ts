@@ -15,6 +15,10 @@ import {
 	plainFields,
 	UNREADABLE,
 } from "../../shared/crypto/fields";
+import {
+	derivePassphraseKey,
+	newPassphraseSalt,
+} from "../../shared/crypto/password";
 import { entities } from "../../shared/schema";
 import { tag, todo } from "./fixtures";
 
@@ -122,5 +126,37 @@ describe("encrypted rows", () => {
 		await decryptRow("todo", row, k, cache);
 		expect(cache.size).toBe(1);
 		expect((await decryptRow("todo", row, null, cache)).title).toBe("a");
+	});
+});
+
+describe("encryption passphrase", () => {
+	it("opens the data key only with the same passphrase and salt", async () => {
+		const raw = crypto.getRandomValues(new Uint8Array(32));
+		const salt = newPassphraseSalt();
+		const sealed = await wrapKey(
+			raw,
+			await derivePassphraseKey("correct horse", salt, 1000),
+			"dk.password",
+		);
+		const opened = await unwrapKey(
+			sealed,
+			await derivePassphraseKey("correct horse", salt, 1000),
+			"dk.password",
+		);
+		expect(opened).toEqual(raw);
+		await expect(
+			unwrapKey(
+				sealed,
+				await derivePassphraseKey("wrong horse", salt, 1000),
+				"dk.password",
+			),
+		).rejects.toThrow();
+		await expect(
+			unwrapKey(
+				sealed,
+				await derivePassphraseKey("correct horse", newPassphraseSalt(), 1000),
+				"dk.password",
+			),
+		).rejects.toThrow();
 	});
 });

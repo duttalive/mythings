@@ -3,53 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { ExportFile } from "../../shared/transfer";
 import { api, PASSWORD, sessionCookie, signup } from "./helpers";
 
-const NEW_PASSWORD = "a brand new passphrase";
-
 async function login(email: string, password: string) {
 	return api("/auth/login", { method: "POST", body: { email, password } });
 }
-
-describe("change password", () => {
-	it("needs the current password", async () => {
-		const { cookie } = await signup();
-		const res = await api("/auth/password", {
-			method: "POST",
-			cookie,
-			body: { currentPassword: "wrong one", newPassword: NEW_PASSWORD },
-		});
-		expect(res.status).toBe(403);
-		expect(await res.json()).toEqual({ error: "wrong_password" });
-	});
-
-	it("limits current-password guesses per account, from any IP", async () => {
-		const { cookie } = await signup();
-		const attempt = () =>
-			api("/auth/password", {
-				method: "POST",
-				cookie,
-				body: { currentPassword: "wrong one", newPassword: NEW_PASSWORD },
-			});
-		for (let i = 0; i < 5; i++) expect((await attempt()).status).toBe(403);
-		expect((await attempt()).status).toBe(429);
-	});
-
-	it("updates it and signs out other devices, keeping this one", async () => {
-		const { cookie, email } = await signup();
-		const other = sessionCookie(await login(email, PASSWORD));
-
-		const res = await api("/auth/password", {
-			method: "POST",
-			cookie,
-			body: { currentPassword: PASSWORD, newPassword: NEW_PASSWORD },
-		});
-		expect(res.status).toBe(200);
-
-		expect((await api("/me", { cookie })).status).toBe(200);
-		expect((await api("/me", { cookie: other })).status).toBe(401);
-		expect((await login(email, PASSWORD)).status).toBe(401);
-		expect((await login(email, NEW_PASSWORD)).status).toBe(200);
-	});
-});
 
 describe("sign out of all devices", () => {
 	it("ends every session", async () => {

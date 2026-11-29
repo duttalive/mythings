@@ -43,70 +43,93 @@ const escapeHtml = (s: string) =>
 			] as string,
 	);
 
-/** The password reset email. The link is single-use and expires in an hour. */
-export function resetPasswordMail(to: string, link: string): Mail {
-	const url = escapeHtml(link);
-	return {
-		to,
-		subject: "Reset your mythings password",
-		text: `Someone (hopefully you) asked to reset the password for your mythings account.
-
-Choose a new password here (the link works once, for one hour):
-${link}
-
-If you didn't ask for this, ignore this email; your password won't change.`,
-		html: `<!doctype html><html><body style="margin:0;padding:24px;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1d1d1f">
+const page = (
+	heading: string,
+	intro: string,
+	code: string,
+	button: { url: string; label: string },
+	footer: string,
+) => `<!doctype html><html><body style="margin:0;padding:24px;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1d1d1f">
 <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px">
 <tr><td>
-<h1 style="margin:0 0 16px;font-size:20px">Reset your password</h1>
-<p style="margin:0 0 24px;line-height:1.5">Someone (hopefully you) asked to reset the password for your mythings account. The link works once, for one hour.</p>
-<p style="margin:0 0 24px"><a href="${url}" style="display:inline-block;background:#2f63e6;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">Choose a new password</a></p>
-<p style="margin:0;font-size:13px;color:#5f5f64;line-height:1.5">If you didn't ask for this, ignore this email; your password won't change.<br>Or paste this link into your browser: ${url}</p>
-</td></tr></table></body></html>`,
+<h1 style="margin:0 0 16px;font-size:20px">${heading}</h1>
+<p style="margin:0 0 24px;line-height:1.5">${intro}</p>
+<p style="margin:0 0 24px"><a href="${button.url}" style="display:inline-block;background:#2f63e6;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${button.label}</a></p>
+<p style="margin:0 0 8px;line-height:1.5">Or enter this code where you asked for it:</p>
+<p style="margin:0 0 24px;font-size:28px;font-weight:700;letter-spacing:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${code}</p>
+<p style="margin:0;font-size:13px;color:#5f5f64;line-height:1.5">${footer}</p>
+</td></tr></table></body></html>`;
+
+/**
+ * Signing in by email: a link and a code, either of which works once, for
+ * 15 minutes (EMAIL_CHALLENGE_TTL_MS).
+ */
+export function signInMail(to: string, link: string, code: string): Mail {
+	const footer =
+		"Never share this code. mythings will never ask you for it. If you didn't try to sign in, ignore this email; nobody can sign in without it.";
+	return {
+		to,
+		subject: `${code} is your mythings sign-in code`,
+		text: `Sign in to mythings with this link:
+${link}
+
+Or enter this code: ${code}
+
+The link and the code work once, for 15 minutes.
+
+${footer}`,
+		html: page(
+			"Sign in to mythings",
+			"Use the button or the code below to sign in. They work once, for 15 minutes.",
+			code,
+			{ url: escapeHtml(link), label: "Sign in" },
+			footer,
+		),
 	};
 }
 
-/** The sign-up confirmation email. The link is single-use and expires in 24 hours. */
-export function signupLinkMail(to: string, link: string): Mail {
-	const url = escapeHtml(link);
+/** Like signInMail, for an address with no account yet: using it creates one. */
+export function finishSignupMail(to: string, link: string, code: string): Mail {
+	const footer =
+		"Never share this code. mythings will never ask you for it. If you didn't try to sign up, ignore this email; no account is created.";
 	return {
 		to,
-		subject: "Confirm your email for mythings",
-		text: `Welcome to mythings! Open this link to confirm your email and finish creating your account:
-
+		subject: `${code} is your code to finish signing up for mythings`,
+		text: `Welcome to mythings! Finish creating your account with this link:
 ${link}
 
-It works once, for 24 hours. If you didn't try to sign up, ignore this email; no account is created.`,
-		html: `<!doctype html><html><body style="margin:0;padding:24px;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1d1d1f">
-<table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px">
-<tr><td>
-<h1 style="margin:0 0 16px;font-size:20px">Confirm your email</h1>
-<p style="margin:0 0 24px;line-height:1.5">Welcome to mythings! Confirm your email and choose a password to finish creating your account. The link works once, for 24 hours.</p>
-<p style="margin:0 0 24px"><a href="${url}" style="display:inline-block;background:#2f63e6;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">Confirm email</a></p>
-<p style="margin:0;font-size:13px;color:#5f5f64;line-height:1.5">If you didn't try to sign up, ignore this email; no account is created.<br>Or paste this link into your browser: ${url}</p>
-</td></tr></table></body></html>`,
+Or enter this code: ${code}
+
+The link and the code work once, for 15 minutes.
+
+${footer}`,
+		html: page(
+			"Finish creating your account",
+			"Welcome to mythings! Use the button or the code below to confirm your email and finish creating your account. They work once, for 15 minutes.",
+			code,
+			{ url: escapeHtml(link), label: "Create my account" },
+			footer,
+		),
 	};
 }
 
-/** Sent instead of a sign-up link when someone signs up with an email that already has an account. */
-export function accountExistsMail(to: string, signInUrl: string): Mail {
-	const url = escapeHtml(signInUrl);
+/**
+ * Sent instead of a sign-in email to an address with no account while
+ * sign-ups are closed, so the answer looks the same either way.
+ */
+export function noAccountMail(to: string): Mail {
 	return {
 		to,
-		subject: "You already have a mythings account",
-		text: `Someone (hopefully you) tried to create a mythings account with this email, but you already have one.
+		subject: "No mythings account for this email",
+		text: `Someone (hopefully you) tried to sign in to mythings with this email, but there's no account for it, and this server isn't taking new sign-ups.
 
-Sign in here: ${signInUrl}
-Forgot your password? Choose "Forgot password?" on the sign-in page.
-
-If this wasn't you, ignore this email; nothing has changed.`,
+If you have an account under a different email, sign in with that one. If this wasn't you, ignore this email.`,
 		html: `<!doctype html><html><body style="margin:0;padding:24px;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1d1d1f">
 <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px">
 <tr><td>
-<h1 style="margin:0 0 16px;font-size:20px">You already have an account</h1>
-<p style="margin:0 0 24px;line-height:1.5">Someone (hopefully you) tried to create a mythings account with this email, but you already have one. Forgot your password? Choose "Forgot password?" on the sign-in page.</p>
-<p style="margin:0 0 24px"><a href="${url}" style="display:inline-block;background:#2f63e6;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">Sign in</a></p>
-<p style="margin:0;font-size:13px;color:#5f5f64;line-height:1.5">If this wasn't you, ignore this email; nothing has changed.</p>
+<h1 style="margin:0 0 16px;font-size:20px">No account for this email</h1>
+<p style="margin:0 0 24px;line-height:1.5">Someone (hopefully you) tried to sign in to mythings with this email, but there's no account for it, and this server isn't taking new sign-ups. If you have an account under a different email, sign in with that one.</p>
+<p style="margin:0;font-size:13px;color:#5f5f64;line-height:1.5">If this wasn't you, ignore this email.</p>
 </td></tr></table></body></html>`,
 	};
 }

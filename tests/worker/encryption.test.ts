@@ -8,8 +8,17 @@ import {
 } from "../../shared/crypto/envelope";
 import { deriveAccountKeys } from "../../shared/crypto/password";
 import type { Me, PushResult } from "../../shared/schema";
-import { hashPassword } from "../../worker/crypto";
-import { api, PASSWORD, sessionCookie, signup, uniqueEmail } from "./helpers";
+import { hashPassword, sha256Hex } from "../../worker/crypto";
+import {
+	api,
+	emailSignIn,
+	emailSignup,
+	PASSWORD,
+	sessionCookie,
+	signup,
+	skipEmailCooldown,
+	uniqueEmail,
+} from "./helpers";
 
 // Fewer iterations: the derivation itself isn't what's tested here.
 const keysFor = (email: string, password = PASSWORD) =>
@@ -84,59 +93,95 @@ describe("password keys", () => {
 		expect(res.status).toBe(401);
 		expect(await res.json()).toEqual({ error: "invalid_credentials" });
 	});
+});
 
-	it("tell the reset page whose account a link is for", async () => {
-		const { email } = await signup();
-		await api("/auth/forgot", { method: "POST", body: { email } });
-		const bad = await api("/auth/reset/link", {
-			method: "POST",
-			body: { token: "x".repeat(40) },
-		});
-		expect(bad.status).toBe(400);
-	});
+/** Makes the session as old as one from 11 minutes ago, no longer a recent sign-in. */
+async function ageSession(cookie: string) {
+	const token = cookie.split("=")[1] ?? "";
+	await env.DB.prepare(
+		"UPDATE sessions SET created_at = created_at - 660000 WHERE token_hash = ?",
+	)
+		.bind(await sha256Hex(token))
+		.run();
+}
+
+const bundleV2 = () => ({
+	version: 2,
+	passphraseSalt: toBase64(crypto.getRandomValues(new Uint8Array(16))),
+	wrappedByPassword: wrapped(),
+	wrappedByRecovery: wrapped(),
 });
 
 describe("encryption keys", () => {
 	async function encryptedAccount() {
-		const account = await signup();
+		const account = await emailSignup();
 		const res = await api("/keys", {
 			method: "PUT",
 			cookie: account.cookie,
-			body: {
-				password: PASSWORD,
-				version: 1,
-				wrappedByPassword: wrapped(),
-				wrappedByRecovery: wrapped(),
-			},
+			body: bundleV2(),
 		});
 		expect(res.status).toBe(200);
 		expect(((await res.json()) as Me).encrypted).toBe(true);
 		return account;
 	}
 
-	it("need the password to turn encryption on", async () => {
-		const { cookie } = await signup();
-		const res = await api("/keys", {
+	it("need a recent sign-in to turn encryption on", async () => {
+		const { cookie, email } = await emailSignup();
+		await ageSession(cookie);
+		const stale = await api("/keys", {
 			method: "PUT",
 			cookie,
-			body: {
-				password: "wrong password",
-				version: 1,
-				wrappedByPassword: wrapped(),
-				wrappedByRecovery: wrapped(),
-			},
+			body: bundleV2(),
 		});
-		expect(res.status).toBe(403);
+		expect(stale.status).toBe(403);
+		expect(await stale.json()).toEqual({ error: "reauth_required" });
 		expect((await api("/keys", { cookie })).status).toBe(404);
+
+		// Confirming with an emailed code replaces the session with a fresh one.
+		await skipEmailCooldown(email);
+		const again = await emailSignIn(email, cookie);
+		expect(again.status).toBe(200);
+		const fresh = sessionCookie(again);
+		expect((await api("/me", { cookie })).status).toBe(401);
+		const ok = await api("/keys", {
+			method: "PUT",
+			cookie: fresh,
+			body: bundleV2(),
+		});
+		expect(ok.status).toBe(200);
 	});
 
 	it("are stored sealed and returned to the account's devices", async () => {
 		const { cookie } = await encryptedAccount();
 		const res = await api("/keys", { cookie });
 		expect(res.status).toBe(200);
-		expect(await res.json()).toMatchObject({ version: 1 });
+		expect(await res.json()).toMatchObject({
+			version: 2,
+			passphraseSalt: expect.any(String),
+		});
 		const me = (await (await api("/me", { cookie })).json()) as Me;
 		expect(me.encrypted).toBe(true);
+		expect(me.hasPassword).toBe(false);
+	});
+
+	it("keep version 1 keys (sealed with the password) as they are", async () => {
+		const { cookie } = await signup();
+		const v1 = {
+			version: 1,
+			wrappedByPassword: wrapped(),
+			wrappedByRecovery: wrapped(),
+		};
+		expect(
+			(await api("/keys", { method: "PUT", cookie, body: v1 })).status,
+		).toBe(200);
+		expect(await (await api("/keys", { cookie })).json()).toEqual(v1);
+		// A version 1 bundle has no salt; a version 2 one needs it.
+		const bad = await api("/keys", {
+			method: "PUT",
+			cookie,
+			body: { ...v1, version: 2 },
+		});
+		expect(bad.status).toBe(400);
 	});
 
 	it("make the server refuse plain text and keep encrypted text", async () => {
@@ -152,51 +197,55 @@ describe("encryption keys", () => {
 		expect(JSON.stringify(ok)).not.toContain("Buy milk");
 	});
 
-	it("must move with the password when it changes", async () => {
+	it("move to a new passphrase, and encryption can be turned off", async () => {
 		const { cookie } = await encryptedAccount();
-		const missing = await api("/auth/password", {
-			method: "POST",
-			cookie,
-			body: { currentPassword: PASSWORD, newPassword: "new password 1" },
-		});
-		expect(missing.status).toBe(400);
-		const moved = await api("/auth/password", {
-			method: "POST",
-			cookie,
-			body: {
-				currentPassword: PASSWORD,
-				newPassword: "new password 1",
-				wrappedByPassword: wrapped(),
-			},
-		});
-		expect(moved.status).toBe(200);
-	});
-
-	it("can be re-sealed after a reset, and encryption turned off", async () => {
-		const { cookie } = await encryptedAccount();
+		const next = bundleV2();
 		const rewrap = await api("/keys/rewrap", {
 			method: "POST",
 			cookie,
-			body: { password: PASSWORD, wrappedByPassword: wrapped() },
+			body: {
+				version: 2,
+				passphraseSalt: next.passphraseSalt,
+				wrappedByPassword: next.wrappedByPassword,
+			},
 		});
 		expect(rewrap.status).toBe(200);
-
-		const off = await api("/keys/disable", {
-			method: "POST",
-			cookie,
-			body: { password: PASSWORD },
+		expect(await (await api("/keys", { cookie })).json()).toMatchObject({
+			passphraseSalt: next.passphraseSalt,
+			wrappedByPassword: next.wrappedByPassword,
 		});
+
+		const off = await api("/keys/disable", { method: "POST", cookie });
 		expect(off.status).toBe(200);
 		expect(((await off.json()) as Me).encrypted).toBe(false);
 		const plain = await push(cookie, upsertTodo("Plain again"));
 		expect(plain.errors).toEqual([]);
 	});
 
-	it("sign in with the derived key on a new account", async () => {
+	it("need a recent sign-in to change the passphrase or turn encryption off", async () => {
+		const { cookie } = await encryptedAccount();
+		await ageSession(cookie);
+		const next = bundleV2();
+		const rewrap = await api("/keys/rewrap", {
+			method: "POST",
+			cookie,
+			body: {
+				version: 2,
+				passphraseSalt: next.passphraseSalt,
+				wrappedByPassword: next.wrappedByPassword,
+			},
+		});
+		expect(rewrap.status).toBe(403);
+		const off = await api("/keys/disable", { method: "POST", cookie });
+		expect(off.status).toBe(403);
+		const me = (await (await api("/me", { cookie })).json()) as Me;
+		expect(me.encrypted).toBe(true);
+	});
+
+	it("sign in with the derived key on an account with a password", async () => {
 		const email = uniqueEmail();
 		const keys = await keysFor(email);
-		const { cookie } = await signup(email, keys.authKey);
-		expect(cookie).toBeTruthy();
+		await signup(email, keys.authKey);
 		const login = await api("/auth/login", {
 			method: "POST",
 			body: { email, password: keys.authKey },

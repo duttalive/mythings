@@ -1,10 +1,13 @@
-// Keys derived from the account password on the device (SPEC §8.5). The
+// Keys derived on the device from a password or an encryption passphrase
+// (SPEC §8.5).
+//
+// Accounts from before 2.10.0 have a password. The
 // server is sent `authKey` in place of the password and stores a hash of it
 // as before; `encKey` never leaves the device and unlocks the data key. The
 // salt comes from the email, so no request is needed before signing in (and
 // none could reveal whether an account exists).
 
-import { toBase64 } from "./envelope";
+import { fromBase64, toBase64 } from "./envelope";
 
 export const PASSWORD_KDF_ITERATIONS = 600_000;
 export const MIN_PASSWORD_LENGTH = 8;
@@ -71,4 +74,43 @@ export async function deriveAccountKeys(
 		["encrypt", "decrypt"],
 	);
 	return { authKey: toBase64(new Uint8Array(auth)), encKey };
+}
+
+/** Shortest encryption passphrase the app accepts (checked on the device). */
+export const MIN_PASSPHRASE_LENGTH = 8;
+
+/** A new random salt for an encryption passphrase, base64. */
+export function newPassphraseSalt(): string {
+	return toBase64(crypto.getRandomValues(new Uint8Array(16)));
+}
+
+/**
+ * The key an encryption passphrase seals the data key with (version 2 keys,
+ * SPEC §8.5): PBKDF2 with a random salt kept beside the sealed key. Never
+ * leaves the device.
+ */
+export async function derivePassphraseKey(
+	passphrase: string,
+	salt: string,
+	iterations = PASSWORD_KDF_ITERATIONS,
+): Promise<CryptoKey> {
+	const base = await crypto.subtle.importKey(
+		"raw",
+		encoder.encode(passphrase),
+		"PBKDF2",
+		false,
+		["deriveKey"],
+	);
+	return crypto.subtle.deriveKey(
+		{
+			name: "PBKDF2",
+			hash: "SHA-256",
+			salt: fromBase64(salt),
+			iterations,
+		},
+		base,
+		{ name: "AES-GCM", length: 256 },
+		false,
+		["encrypt", "decrypt"],
+	);
 }

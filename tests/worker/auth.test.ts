@@ -1,14 +1,12 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { sha256Hex } from "../../worker/crypto";
-import app from "../../worker/index";
 import {
 	api,
+	emailCode,
 	PASSWORD,
 	sessionCookie,
 	signup,
-	signupToken,
-	skipEmailCooldown,
 	uniqueEmail,
 } from "./helpers";
 
@@ -22,9 +20,9 @@ async function sessionRow(cookie: string) {
 }
 
 describe("signup", () => {
-	it("creates the user once the emailed link is opened, with a hardened session cookie", async () => {
+	it("creates the user from an emailed code, with a hardened session cookie", async () => {
 		const email = uniqueEmail();
-		const started = await api("/auth/signup", {
+		const started = await api("/auth/email/start", {
 			method: "POST",
 			body: {
 				name: "  Ada Lovelace ",
@@ -33,31 +31,25 @@ describe("signup", () => {
 			},
 		});
 		expect(started.status).toBe(202);
-		expect(await started.json()).toEqual({ pending: true, email });
+		const { challengeId } = await started.json<{ challengeId: string }>();
 		expect(started.headers.get("set-cookie")).toBeNull();
-		const res = await api("/auth/signup/verify", {
+		const res = await api("/auth/email/verify", {
 			method: "POST",
-			body: {
-				token: await signupToken(email),
-				name: "Ada Lovelace",
-				password: PASSWORD,
-			},
+			body: { challengeId, code: await emailCode(email) },
 		});
 		expect(res.status).toBe(201);
-		const body = await res.json<{
-			id: string;
-			email: string;
-			name: string;
-			tz: string;
-			settings: object;
-		}>();
+		const body = await res.json<{ user: object; created: boolean }>();
 		expect(body).toEqual({
-			id: expect.any(String),
-			email,
-			name: "Ada Lovelace",
-			tz: "Australia/Sydney",
-			settings: {},
-			encrypted: false,
+			created: true,
+			user: {
+				id: expect.any(String),
+				email,
+				name: "Ada Lovelace",
+				tz: "Australia/Sydney",
+				settings: {},
+				encrypted: false,
+				hasPassword: false,
+			},
 		});
 
 		const setCookie = res.headers.get("set-cookie") ?? "";
@@ -68,7 +60,7 @@ describe("signup", () => {
 		expect(setCookie).toMatch(/Max-Age=2592000/);
 
 		const me = await api("/me", { cookie: sessionCookie(res) });
-		expect(await me.json()).toEqual(body);
+		expect(await me.json()).toEqual(body.user);
 	});
 
 	it("stores only a hash of the session token", async () => {
@@ -83,26 +75,10 @@ describe("signup", () => {
 		expect(await sessionRow(cookie)).not.toBeNull();
 	});
 
-	it("doesn't create a second account for an email, regardless of case", async () => {
-		const { email } = await signup();
-		await skipEmailCooldown(email);
-		const res = await api("/auth/signup", {
-			method: "POST",
-			body: { name: "Someone", email: email.toUpperCase() },
-		});
-		expect(res.status).toBe(202);
-		const pending = await env.DB.prepare(
-			"SELECT 1 FROM signup_links WHERE email = ?",
-		)
-			.bind(email)
-			.first();
-		expect(pending).toBeNull();
-	});
-
 	it("validates input", async () => {
-		const res = await api("/auth/signup", {
+		const res = await api("/auth/email/start", {
 			method: "POST",
-			body: { name: " ", email: "not-an-email", tz: "Mars/Olympus" },
+			body: { email: "not-an-email", tz: "Mars/Olympus" },
 		});
 		expect(res.status).toBe(400);
 		const body = await res.json<{
@@ -110,34 +86,16 @@ describe("signup", () => {
 			issues: { path: string[] }[];
 		}>();
 		expect(body.error).toBe("invalid_input");
-		expect(body.issues.map((i) => i.path[0]).sort()).toEqual([
-			"email",
-			"name",
-			"tz",
-		]);
+		expect(body.issues.map((i) => i.path[0]).sort()).toEqual(["email", "tz"]);
 	});
 
 	it("rejects malformed JSON", async () => {
-		const res = await api("/auth/signup", { method: "POST", rawBody: "{nope" });
+		const res = await api("/auth/email/start", {
+			method: "POST",
+			rawBody: "{nope",
+		});
 		expect(res.status).toBe(400);
 		expect(await res.json()).toEqual({ error: "invalid_json" });
-	});
-
-	it("is blocked when signups are closed", async () => {
-		const res = await app.request(
-			"/api/auth/signup",
-			{
-				method: "POST",
-				headers: {
-					origin: "http://localhost",
-					"content-type": "application/json",
-				},
-				body: JSON.stringify({ name: "Test", email: uniqueEmail() }),
-			},
-			{ ...env, SIGNUPS_OPEN: "false" },
-		);
-		expect(res.status).toBe(403);
-		expect(await res.json()).toEqual({ error: "signups_closed" });
 	});
 });
 
@@ -329,9 +287,9 @@ describe("PATCH /me", () => {
 
 describe("origin check", () => {
 	it("rejects state-changing requests without a matching Origin", async () => {
-		const body = { name: "Test", email: uniqueEmail() };
+		const body = { email: uniqueEmail() };
 		for (const origin of ["https://evil.example", ""]) {
-			const res = await api("/auth/signup", {
+			const res = await api("/auth/email/start", {
 				method: "POST",
 				body,
 				headers: { origin },
@@ -342,9 +300,9 @@ describe("origin check", () => {
 	});
 
 	it("accepts the configured APP_ORIGIN", async () => {
-		const res = await api("/auth/signup", {
+		const res = await api("/auth/email/start", {
 			method: "POST",
-			body: { name: "Test", email: uniqueEmail() },
+			body: { email: uniqueEmail() },
 			headers: { origin: env.APP_ORIGIN },
 		});
 		expect(res.status).toBe(202);

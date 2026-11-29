@@ -20,7 +20,6 @@ import { useAuth } from "../auth/AuthGate";
 import { APP_VERSION } from "../changelog";
 import { ChevronIcon, GearIcon } from "../components/icons";
 import { ListPage } from "../components/ListPage";
-import { PasswordInput } from "../components/PasswordInput";
 import { ActionRow, Field, Segmented } from "../components/SettingsRows";
 import { SignOutButton } from "../components/SignOutButton";
 import {
@@ -31,13 +30,6 @@ import {
 	quietLinkClass,
 	secondaryButtonClass,
 } from "../components/ui";
-import {
-	confirmBody,
-	markUpgraded,
-	newPasswordKeys,
-	PasswordTooShort,
-	wrapForPassword,
-} from "../crypto/account";
 import {
 	applyTextSize,
 	loadTextSize,
@@ -564,7 +556,14 @@ function AccountSettings({ passwordMode }: { passwordMode: boolean }) {
 			<NameSetting />
 			{passwordMode && (
 				<>
-					<ChangePassword />
+					<ActionRow
+						text="How you sign in"
+						hint={
+							user.hasPassword === false
+								? "With a code or link we email you. There's no password to remember."
+								: "With a code or link we email you. Your old password also still works for now; passwords are going away in a coming update."
+						}
+					/>
 					<ActionRow
 						text="Sign out of all devices"
 						hint="Including this one. You'll need to sign in again everywhere."
@@ -599,137 +598,6 @@ function AccountSettings({ passwordMode }: { passwordMode: boolean }) {
 				</>
 			)}
 		</>
-	);
-}
-
-function ChangePassword() {
-	const { user } = useAuth();
-	const [open, setOpen] = useState(false);
-	const [current, setCurrent] = useState("");
-	const [next, setNext] = useState("");
-	const [status, setStatus] = useState<{
-		text: string;
-		error?: boolean;
-	} | null>(null);
-	const currentId = useId();
-	const nextId = useId();
-	const nextHintId = useId();
-
-	const submit = async (e: FormEvent) => {
-		e.preventDefault();
-		setStatus(null);
-		try {
-			const { body } = await confirmBody(user.email, current);
-			const keys = await newPasswordKeys(user.email, next);
-			await api("/auth/password", {
-				method: "POST",
-				body: {
-					currentPassword: body.password,
-					currentLegacyPassword: body.legacyPassword,
-					newPassword: keys.authKey,
-					wrappedByPassword: await wrapForPassword(keys.encKey),
-				},
-			});
-			await markUpgraded(user.email);
-			setCurrent("");
-			setNext("");
-			setOpen(false);
-			setStatus({ text: "Password changed. Other devices were signed out." });
-		} catch (err) {
-			const code =
-				err instanceof ApiError
-					? err.code
-					: err instanceof PasswordTooShort
-						? "invalid_input"
-						: null;
-			setStatus({
-				error: true,
-				text:
-					code === "wrong_password"
-						? "That's not your current password."
-						: code === "invalid_input"
-							? "The new password needs at least 8 characters."
-							: "Couldn't change your password. Check your connection.",
-			});
-		}
-	};
-
-	if (!open) {
-		return (
-			<ActionRow
-				text="Password"
-				hint={
-					status && (
-						<span
-							role={status.error ? "alert" : "status"}
-							className={status.error ? "text-overdue" : undefined}
-						>
-							{status.text}
-						</span>
-					)
-				}
-			>
-				<button
-					type="button"
-					onClick={() => setOpen(true)}
-					className={secondaryButtonClass}
-				>
-					Change password…
-				</button>
-			</ActionRow>
-		);
-	}
-	return (
-		<form onSubmit={submit} className="flex flex-col gap-3 py-3">
-			<p className="text-sm font-medium">Change password</p>
-			<div className="flex flex-col gap-1 text-sm">
-				<label htmlFor={currentId}>Current password</label>
-				<PasswordInput
-					id={currentId}
-					autoComplete="current-password"
-					required
-					value={current}
-					onChange={(e) => setCurrent(e.target.value)}
-					className={inputClass}
-				/>
-			</div>
-			<div className="flex flex-col gap-1 text-sm">
-				<label htmlFor={nextId}>New password</label>
-				<PasswordInput
-					id={nextId}
-					autoComplete="new-password"
-					required
-					minLength={8}
-					value={next}
-					onChange={(e) => setNext(e.target.value)}
-					aria-describedby={nextHintId}
-					className={inputClass}
-				/>
-				<p id={nextHintId} className="text-xs text-[var(--fg-muted)]">
-					At least 8 characters.
-				</p>
-			</div>
-			{status?.error && (
-				<p role="alert" className="text-sm text-overdue">
-					{status.text}
-				</p>
-			)}
-			<div className="flex gap-2">
-				<button type="submit" className={buttonClass}>
-					Change password
-				</button>
-				<button
-					type="button"
-					onClick={() => {
-						setOpen(false);
-						setStatus(null);
-					}}
-					className={secondaryButtonClass}
-				>
-					Cancel
-				</button>
-			</div>
-		</form>
 	);
 }
 

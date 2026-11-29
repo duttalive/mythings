@@ -31,8 +31,8 @@ export function SignOutButton({ className }: { className?: string }) {
 						Sign out of mythings?
 					</Dialog.Title>
 					<Dialog.Description className="mt-2 text-sm text-[var(--fg-muted)]">
-						You're signed in as {user.email}. You'll need your password to sign
-						back in on this device.
+						You're signed in as {user.email}. To sign back in on this device,
+						we'll email you a code.
 						{pending > 0 &&
 							` ${pending} change${pending === 1 ? " hasn't" : "s haven't"} synced yet; ${pending === 1 ? "it stays" : "they stay"} on this device and will sync when you sign back in.`}
 					</Dialog.Description>

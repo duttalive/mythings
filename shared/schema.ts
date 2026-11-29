@@ -44,14 +44,6 @@ export const credentialsSchema = z.object({
 	legacyPassword: legacyPasswordSchema,
 });
 
-export const changePasswordSchema = z.object({
-	currentPassword: z.string().min(1).max(1024),
-	currentLegacyPassword: legacyPasswordSchema,
-	newPassword: passwordSchema,
-	/** The data key re-wrapped under the new password, for encrypted accounts. */
-	wrappedByPassword: z.string().max(200).optional(),
-});
-
 /** A person's name as they'd like to be addressed. Empty means not set. */
 export const nameSchema = z
 	.string()
@@ -61,59 +53,64 @@ export const nameSchema = z
 
 const tokenSchema = z.string().min(20).max(200);
 
-/** Sign-up step 1: who's signing up. The email gets a link to finish. */
-export const signupSchema = z.object({
-	name: nameSchema.pipe(z.string().min(1, "Enter your name")),
+/**
+ * Sign-in or sign-up by email: we email a link and a code. `name` comes from
+ * the sign-up form and is used only if the account is new.
+ */
+export const emailStartSchema = z.object({
 	email: emailSchema,
+	name: nameSchema.optional(),
 	tz: timeZoneSchema.optional(),
 });
 
-/** Opening the emailed link: which sign-up it belongs to. */
-export const signupLinkSchema = z.object({ token: tokenSchema });
+/** Opening the emailed link: which email it signs in to (doesn't use it up). */
+export const emailLinkSchema = z.object({ token: tokenSchema });
 
-export const verifySignupSchema = z.object({
-	token: tokenSchema,
-	name: nameSchema.pipe(z.string().min(1, "Enter your name")),
-	/** Chosen here, on the page the link opens, so only whoever can read the email sets it. */
-	password: passwordSchema,
-});
-
-export const forgotPasswordSchema = z.object({ email: emailSchema });
-
-export const resetPasswordSchema = z.object({
-	token: tokenSchema,
-	password: passwordSchema,
-});
+/** Finishing with the emailed link's token, or with the code typed in. */
+export const emailVerifySchema = z.union([
+	z.object({ token: tokenSchema }),
+	z.object({
+		challengeId: z.string().min(20).max(64),
+		code: z
+			.string()
+			.trim()
+			.regex(/^\d{6}$/, "Enter the 6-digit code"),
+	}),
+]);
 
 const wrappedKeySchema = z.string().min(40).max(200);
+/** A random salt for the encryption passphrase, base64. */
+const saltSchema = z.string().min(16).max(64);
 
-/** The data key, sealed under the password and under the recovery key (SPEC §8.5). */
-export const keyBundleSchema = z.object({
-	version: z.literal(1),
-	wrappedByPassword: wrappedKeySchema,
-	wrappedByRecovery: wrappedKeySchema,
-});
+/**
+ * The data key, sealed under the encryption passphrase and under the
+ * recovery key (SPEC §8.5). Version 1 derives the passphrase's key from the
+ * email (shared/crypto/password.ts `deriveAccountKeys`; the passphrase of an
+ * account made before 2.10.0 is its password); version 2 from a random
+ * `passphraseSalt`. The field names are from when the passphrase was the
+ * password.
+ */
+export const keyBundleSchema = z.discriminatedUnion("version", [
+	z.object({
+		version: z.literal(1),
+		wrappedByPassword: wrappedKeySchema,
+		wrappedByRecovery: wrappedKeySchema,
+	}),
+	z.object({
+		version: z.literal(2),
+		passphraseSalt: saltSchema,
+		wrappedByPassword: wrappedKeySchema,
+		wrappedByRecovery: wrappedKeySchema,
+	}),
+]);
 export type KeyBundle = z.infer<typeof keyBundleSchema>;
 
-/** Turning encryption on, or replacing the keys (a new recovery key, or starting over). */
-export const setKeysSchema = keyBundleSchema.extend({
-	password: z.string().min(1).max(1024),
-	legacyPassword: legacyPasswordSchema,
-});
-
-/** Re-sealing the data key under the current password after a reset (with the recovery key). */
+/** A new encryption passphrase: the data key sealed under it. */
 export const rewrapKeysSchema = z.object({
-	password: z.string().min(1).max(1024),
+	version: z.literal(2),
+	passphraseSalt: saltSchema,
 	wrappedByPassword: wrappedKeySchema,
 });
-
-export const confirmPasswordSchema = z.object({
-	password: z.string().min(1).max(1024),
-	legacyPassword: legacyPasswordSchema,
-});
-
-/** Opening a reset link: whose account it is (the key is derived from the email). */
-export const resetLinkSchema = z.object({ token: tokenSchema });
 
 /** Built-in views the sidebar can show or hide (SPEC §10.9). */
 export const OPTIONAL_VIEWS = [
@@ -176,6 +173,11 @@ export type Me = {
 	settings: Settings;
 	/** To-do text is end-to-end encrypted (SPEC §8.5). */
 	encrypted: boolean;
+	/**
+	 * The account can sign in with a password (made before email sign-in).
+	 * Missing in profiles cached before 2.10.0, which all had one.
+	 */
+	hasPassword?: boolean;
 };
 
 export type ApiErrorBody = {

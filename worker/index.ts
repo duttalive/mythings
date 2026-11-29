@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { auth, clientIp } from "./auth";
+import { emailSignIn } from "./email-signin";
 import { ApiError } from "./http";
 import { keys } from "./keys";
 import { devMail } from "./mail";
@@ -56,6 +57,7 @@ app.get("/health", async (c) => {
 	return c.json({ ok: true, db: row?.ok === 1 });
 });
 
+app.route("/auth/email", emailSignIn);
 app.route("/auth", auth);
 app.route("/me", me);
 app.route("/keys", keys);
@@ -68,7 +70,7 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 // Local development only: the emails the app would have sent, newest first.
 // Needs DEV_MAILBOX=true *and* a request to a loopback host with no real
 // client IP, which never happens on Cloudflare's network, so a mistaken
-// variable in production can't expose sign-up codes or reset links.
+// variable in production can't expose sign-in codes or links.
 app.get("/dev/mail", (c) => {
 	const mailbox = devMail(c.env);
 	const local =

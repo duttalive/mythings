@@ -7,7 +7,7 @@ import { buttonClass } from "../components/ui";
 
 export const LEGAL_CONTACT = "dutta@dynocoder.com";
 /** When the policies last changed. Update it with any change to their text. */
-export const LEGAL_UPDATED = "2026-11-27";
+export const LEGAL_UPDATED = "2026-11-29";
 
 const updated = new Date(`${LEGAL_UPDATED}T12:00:00Z`).toLocaleDateString(
 	undefined,
@@ -109,10 +109,11 @@ export function PrivacyPage() {
 			<ul>
 				<li>
 					<strong>Your account:</strong> your email address, your name (if you
-					give one), a one-way hash of a key your device derives from your
-					password (we never receive the password itself), your time zone, your
-					app settings (such as theme, layout and which parts of the sidebar are
-					hidden), and when you signed up.
+					give one), for accounts made before email sign-in a one-way hash of a
+					key your device derived from your password (we never received the
+					password itself), your time zone, your app settings (such as theme,
+					layout and which parts of the sidebar are hidden), and when you signed
+					up.
 				</li>
 				<li>
 					<strong>Your tasks:</strong> everything you put into mythings (tasks,
@@ -125,12 +126,13 @@ export function PrivacyPage() {
 					titles and Task Notes, checklist items, and the names of your
 					projects, areas, Life Buckets, headings and tags are encrypted on your
 					devices, and we store only the encrypted form, which we can't read. We
-					also store your encryption key, locked with your password and with
-					your recovery key, neither of which we have. Dates, reminder times,
-					repeat rules, whether items are completed or in the Trash, and how
-					they're arranged stay readable to us so that repeats, reminders and
-					the Trash keep working. Because we can't read encrypted content, we
-					can't recover it if you lose both your password and your recovery key.
+					also store your encryption key, locked with your encryption passphrase
+					and with your recovery key, neither of which we have. Dates, reminder
+					times, repeat rules, whether items are completed or in the Trash, and
+					how they're arranged stay readable to us so that repeats, reminders
+					and the Trash keep working. Because we can't read encrypted content,
+					we can't recover it if you lose both your passphrase and your recovery
+					key.
 				</li>
 				<li>
 					<strong>Sign-in sessions:</strong> for each device you're signed in
@@ -138,10 +140,10 @@ export function PrivacyPage() {
 					user-agent string (which says the browser and operating system).
 				</li>
 				<li>
-					<strong>Sign-up and password reset links:</strong> while a link is
-					waiting to be used, a hash of its token, its expiry, and for a sign-up
-					the email, name and time zone you entered. Links that aren't used
-					expire within a day.
+					<strong>Sign-in codes and links:</strong> while an emailed code and
+					link are waiting to be used, hashes of them, their expiry, the email
+					they were sent to, and for a sign-up the name and time zone you
+					entered. They expire shortly after they're sent.
 				</li>
 				<li>
 					<strong>Reminders:</strong> if you turn on notifications, the push
@@ -185,14 +187,14 @@ export function PrivacyPage() {
 					set.
 				</li>
 				<li>
-					To send account emails: confirming your email when you sign up, and
-					password reset links when you ask for one. We don't send newsletters
-					or marketing.
+					To send account emails: the sign-in codes and links you ask for when
+					you sign up or sign in, or confirm a change to encryption. We don't
+					send newsletters or marketing.
 				</li>
 				<li>
-					To keep the service secure: limiting repeated sign-in, sign-up and
-					reset attempts (counted per IP address and email address for a short
-					time), and finding and fixing faults.
+					To keep the service secure: limiting repeated sign-in and sign-up
+					attempts (counted per IP address and email address for a short time),
+					and finding and fixing faults.
 				</li>
 			</ul>
 			<p>
@@ -265,10 +267,10 @@ export function PrivacyPage() {
 
 			<h2>Security</h2>
 			<p>
-				Connections are encrypted (HTTPS). Your password never leaves your
-				device; what we keep from it, session tokens and email links are stored
-				only as hashes. You can also turn on end-to-end encryption and a
-				passcode for each device. No system is perfectly secure; if something
+				Connections are encrypted (HTTPS). Sign-in codes, email links and
+				session tokens are stored only as hashes, and your encryption passphrase
+				never leaves your device. You can also turn on end-to-end encryption and
+				a passcode for each device. No system is perfectly secure; if something
 				goes wrong that affects your data, we'll tell you.
 			</p>
 
@@ -321,13 +323,14 @@ export function TermsPage() {
 					the minimum age for online services where you live.
 				</li>
 				<li>
-					Keep your password safe; you're responsible for what happens under
-					your account. Tell us if you think someone else has access to it.
+					Keep your email account safe, since signing in goes through it; you're
+					responsible for what happens under your account. Tell us if you think
+					someone else has access to it.
 				</li>
 				<li>
 					If you turn on end-to-end encryption, keep your recovery key safe. We
 					can't read or recover encrypted content, so if you lose both your
-					password and your recovery key, that content is lost.
+					encryption passphrase and your recovery key, that content is lost.
 				</li>
 				<li>One person per account.</li>
 			</ul>

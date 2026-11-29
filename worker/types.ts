@@ -17,6 +17,9 @@ export type UserRow = {
 	encrypted?: number;
 };
 
+/** password_hash of an account without a password: no password hashes to it. */
+export const NO_PASSWORD = "!";
+
 export function toMe(row: UserRow): Me {
 	return {
 		id: row.id,
@@ -25,5 +28,6 @@ export function toMe(row: UserRow): Me {
 		tz: row.tz,
 		settings: JSON.parse(row.settings),
 		encrypted: row.encrypted === 1,
+		hasPassword: row.password_hash !== NO_PASSWORD,
 	};
 }

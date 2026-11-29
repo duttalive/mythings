@@ -2,10 +2,12 @@ import { expect, test } from "@playwright/test";
 import {
 	expectReady,
 	expectSynced,
-	PASSWORD,
+	PASSPHRASE,
 	quickEntry,
 	row,
+	signInWithCode,
 	signUp,
+	turnOnEncryption,
 } from "./helpers";
 
 type Pulled = { rows: { entity: string; row: { title: string } }[] };
@@ -23,14 +25,8 @@ test("end-to-end encryption hides text from the server and unlocks on another de
 	await quickEntry(page, "Written before encryption");
 	await expectSynced(page);
 
-	await page.goto("/settings");
-	await page.getByRole("button", { name: "Turn on encryption…" }).click();
-	const recovery = await page.getByTestId("recovery-key").textContent();
+	const recovery = await turnOnEncryption(page);
 	expect(recovery).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){7}$/);
-	await page.getByLabel("I've saved my recovery key somewhere safe.").check();
-	await page.getByLabel("Your password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Turn on encryption" }).click();
-	await expect(page.getByText("End-to-end encryption is on.")).toBeVisible();
 
 	await quickEntry(page, "Written after encryption");
 	await expect
@@ -42,12 +38,19 @@ test("end-to-end encryption hides text from the server and unlocks on another de
 		true,
 	);
 
-	// Another device: signing in with the password opens the key.
+	// Another device: signing in by email, then the passphrase opens the key.
 	const other = await browser.newPage();
-	await other.goto("/today");
-	await other.getByLabel("Email").fill(email);
-	await other.getByLabel("Password", { exact: true }).fill(PASSWORD);
-	await other.getByRole("button", { name: "Sign in" }).click();
+	await signInWithCode(other, email);
+	await expect(
+		other.getByRole("heading", { name: "Unlock your data" }),
+	).toBeVisible();
+	await other.getByLabel("Encryption passphrase").fill("not the passphrase");
+	await other.getByRole("button", { name: "Unlock" }).click();
+	await expect(other.getByRole("alert")).toContainText(
+		"doesn't unlock your data",
+	);
+	await other.getByLabel("Encryption passphrase").fill(PASSPHRASE);
+	await other.getByRole("button", { name: "Unlock" }).click();
 	await expectReady(other);
 	await other.goto("/today");
 	await expect(row(other, "Written before encryption")).toBeVisible();
@@ -71,4 +74,25 @@ test("end-to-end encryption hides text from the server and unlocks on another de
 	await page.getByRole("button", { name: "Unlock" }).click();
 	await expectReady(page);
 	await other.close();
+
+	// A third device without the passphrase: the recovery key opens it and a
+	// new passphrase is chosen, which then works anywhere.
+	const third = await browser.newPage();
+	await signInWithCode(third, email);
+	await third.getByRole("button", { name: "Use my recovery key" }).click();
+	await third.getByLabel("Recovery key").fill(recovery);
+	await third.getByLabel("New encryption passphrase").fill("a new passphrase");
+	await third.getByLabel("Repeat passphrase").fill("a new passphrase");
+	await third.getByRole("button", { name: "Unlock" }).click();
+	await expectReady(third);
+	await third.goto("/inbox");
+	await expect(row(third, "Written after encryption")).toBeVisible();
+	await third.close();
+
+	const fourth = await browser.newPage();
+	await signInWithCode(fourth, email);
+	await fourth.getByLabel("Encryption passphrase").fill("a new passphrase");
+	await fourth.getByRole("button", { name: "Unlock" }).click();
+	await expectReady(fourth);
+	await fourth.close();
 });

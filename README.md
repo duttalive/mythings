@@ -32,7 +32,7 @@ mythings follows the Things 3 way of working (Inbox → Today → Upcoming → A
 | Client (`src/`)          | React 19 PWA, Vite, TanStack Router, Tailwind CSS v4, Dexie (IndexedDB)    |
 | API (`worker/`)          | Hono on Cloudflare Workers                                                 |
 | Per-user data            | One Durable Object per user (SQLite): the source of truth, realtime hub and alarms for repeats, reminders and Trash |
-| Accounts                 | Cloudflare D1: users, sessions, push subscriptions, sign-up links and password resets |
+| Accounts                 | Cloudflare D1: users, sessions, push subscriptions and emailed sign-in codes |
 | Shared code (`shared/`)  | zod schemas, list views, date and repeat logic used by client and server   |
 
 Each change is an operation stored in a local outbox and pushed to the user's Durable Object, which applies it, assigns a revision and broadcasts it to the user's other devices. See [SPEC.md §7](SPEC.md#7-sync-protocol) for the protocol.
@@ -50,7 +50,7 @@ corepack pnpm db:migrate:local
 corepack pnpm dev
 ```
 
-Open http://localhost:5173 and sign up. Locally, emails aren't sent: open the sign-up link (and any password reset link) from at http://localhost:5173/api/dev/mail.
+Open http://localhost:5173 and sign up. Locally, emails aren't sent: read the sign-in code (or open the link) at http://localhost:5173/api/dev/mail.
 
 For reminders while developing, add a VAPID key pair to `.dev.vars`:
 
@@ -69,14 +69,14 @@ Variables are set in `wrangler.jsonc` under `vars`. `.dev.vars` overrides them l
 | `APP_ORIGIN`                       | The app's public origin. Used in email links and to reject cross-site requests.                           |
 | `AUTH_MODE`                        | `password` (built-in email and password accounts) or `access` (the app sits behind Cloudflare Access).    |
 | `SIGNUPS_OPEN`                     | `"true"` to allow new accounts (the hosted instance is open). Set `"false"` for a private instance.       |
-| `MAIL_FROM`                        | Sender address for sign-up links and password reset emails (Cloudflare Email Sending).                    |
+| `MAIL_FROM`                        | Sender address for sign-in emails: codes and links (Cloudflare Email Sending).                            |
 | `VAPID_SUBJECT`                    | A `mailto:` or `https:` contact for push services.                                                        |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Required in `access` mode, e.g. `myteam.cloudflareaccess.com` and the Access application's AUD tag.       |
 | `DEV_MAILBOX`                      | `"true"` only in local development: emails are kept in memory and shown at `/api/dev/mail`.               |
 
 Secrets (set with `wrangler secret put`): `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Without them the app works, but reminders don't notify.
 
-Sign-in, sign-up and password resets are rate-limited per IP and per email address (the `*_LIMITER` bindings in `wrangler.jsonc`).
+Sign-in emails, code checks and password sign-in are rate-limited per IP and per email address (the `*_LIMITER` bindings in `wrangler.jsonc`).
 
 ## Deploy your own
 

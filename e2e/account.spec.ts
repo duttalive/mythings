@@ -1,37 +1,67 @@
 import { expect, test } from "@playwright/test";
-import { open, signUp, signupLink, uniqueEmail } from "./helpers";
+import {
+	emailCode,
+	emailLink,
+	expectReady,
+	open,
+	signInWithCode,
+	signUp,
+	uniqueEmail,
+} from "./helpers";
 
-test("forgot password asks for an email and confirms without revealing accounts", async ({
+test("signing in by email: the code, resending, and a different email", async ({
 	page,
 }) => {
+	const email = await signUp(page);
+	await page.context().clearCookies();
 	await page.goto("/today");
-	await page.getByRole("button", { name: "Forgot password?" }).click();
-	await expect(
-		page.getByRole("heading", { name: "Reset your password" }),
-	).toBeVisible();
-	const email = uniqueEmail();
-	await page.getByLabel("Email").fill(email);
-	await page.getByRole("button", { name: "Send reset link" }).click();
-	await expect(page.getByRole("status")).toContainText(
-		`If an account exists for ${email}`,
-	);
-	await page.getByRole("button", { name: "Back to sign in" }).click();
 	await expect(
 		page.getByRole("heading", { name: "Sign in to mythings" }),
 	).toBeVisible();
+	await page.getByLabel("Email").fill(email);
+	await page.getByRole("button", { name: "Continue with email" }).click();
+	await expect(page.getByText(email)).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: /resend in \d+s/ }),
+	).toBeDisabled();
+	await page.getByLabel("Code").fill("12345x6");
+	await expect(page.getByLabel("Code")).toHaveValue("123456");
+	const code = await emailCode(page, email);
+	if (code !== "123456") {
+		await page.getByRole("button", { name: "Continue" }).click();
+		await expect(page.getByRole("alert")).toContainText("isn't right");
+	}
+	await page.getByLabel("Code").fill(code);
+	await page.getByRole("button", { name: "Continue" }).click();
+	await expectReady(page);
+	await expect(page).toHaveURL(/\/today$/);
 });
 
-test("a broken reset link explains itself", async ({ page }) => {
-	await page.goto("/reset-password");
+test("the emailed link signs in only when its button is pressed, once", async ({
+	page,
+	browser,
+}) => {
+	const email = await signUp(page);
+	await page.context().clearCookies();
+	await page.goto("/today");
+	await page.getByLabel("Email").fill(email);
+	await page.getByRole("button", { name: "Continue with email" }).click();
+	const link = await emailLink(page, email);
+
+	// Opened in another browser (as from a phone's mail app), it still works.
+	const other = await browser.newPage();
+	await other.goto(link);
+	await expect(other.getByText(`Continue as ${email}`)).toBeVisible();
+	await other.reload();
+	await other.getByRole("button", { name: "Sign in" }).click();
+	await expectReady(other);
+	await expect(other).toHaveURL(/\/today$/);
+
+	await page.goto(link);
+	await expect(page.getByRole("alert")).toContainText("expired");
+	await page.goto("/email-sign-in");
 	await expect(page.getByRole("alert")).toContainText("incomplete");
-	// An unknown link says so as soon as it opens, before a password is chosen.
-	await page.goto("/reset-password?token=not-a-real-token-at-all-12345");
-	await expect(page.getByRole("alert")).toContainText(
-		"expired or was already used",
-	);
-	await expect(
-		page.getByRole("button", { name: "Save and sign in" }),
-	).toBeDisabled();
+	await other.close();
 });
 
 test("the changelog is public and the app shows its version", async ({
@@ -56,7 +86,7 @@ test("the changelog is public and the app shows its version", async ({
 	);
 });
 
-test("sign-up finishes from the emailed link, where the password is chosen", async ({
+test("sign-up asks for a name and email, then a code; no password", async ({
 	page,
 }) => {
 	const email = uniqueEmail();
@@ -74,29 +104,32 @@ test("sign-up finishes from the emailed link, where the password is chosen", asy
 	await expect(
 		page.getByRole("heading", { name: "Check your email" }),
 	).toBeVisible();
-	await expect(page.getByText(email)).toBeVisible();
-	await expect(
-		page.getByRole("button", { name: /resend in \d+s/ }),
-	).toBeDisabled();
-
-	const link = await signupLink(page, email);
-	await page.goto(link);
-	await expect(
-		page.getByRole("heading", { name: "Finish creating your account" }),
-	).toBeVisible();
-	await expect(page.getByText(email)).toBeVisible();
-	await expect(page.getByLabel("Name")).toHaveValue("Ada Lovelace");
-	await page.getByLabel("Password", { exact: true }).fill("short");
-	await page.getByRole("button", { name: "Create account" }).click();
-	await expect(page.getByRole("alert")).toContainText("at least 8");
-	await page.getByLabel("Password", { exact: true }).fill("e2e-password-123");
-	await page.getByRole("button", { name: "Create account" }).click();
-	await expect(page.getByRole("navigation", { name: "Lists" })).toBeVisible();
+	await page.getByLabel("Code").fill(await emailCode(page, email));
+	await page.getByRole("button", { name: "Continue" }).click();
+	await expectReady(page);
 	await expect(page).toHaveURL(/\/today$/);
+	await open(page, "/settings");
+	await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+		"Ada Lovelace",
+	);
+	await expect(
+		page.getByText("There's no password to remember."),
+	).toBeVisible();
+});
 
-	// The link is spent.
-	await page.goto(link);
-	await expect(page.getByRole("alert")).toContainText("expired");
+test("signing in with a new email creates the account and asks for a name", async ({
+	page,
+}) => {
+	const email = uniqueEmail();
+	await signInWithCode(page, email);
+	await expect(
+		page.getByRole("heading", { name: "Welcome to mythings" }),
+	).toBeVisible();
+	await page.getByLabel("What should we call you?").fill("Grace");
+	await page.getByRole("button", { name: "Continue" }).click();
+	await expectReady(page);
+	await open(page, "/settings");
+	await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Grace");
 });
 
 test("the name can be changed in Settings", async ({ page }) => {
@@ -156,10 +189,11 @@ test("signing out asks first", async ({ page }) => {
 	).toBeVisible();
 });
 
-test("the password can be shown and hidden while typing it", async ({
+test("accounts with a password can still use it, and it can be shown while typing", async ({
 	page,
 }) => {
 	await page.goto("/today");
+	await page.getByRole("button", { name: "Sign in with a password" }).click();
 	const field = page.getByLabel("Password", { exact: true });
 	await field.fill("peek-a-boo-123");
 	await expect(field).toHaveAttribute("type", "password");
@@ -169,8 +203,17 @@ test("the password can be shown and hidden while typing it", async ({
 	await page.getByRole("button", { name: "Hide password" }).click();
 	await expect(field).toHaveAttribute("type", "password");
 
-	await page.getByRole("button", { name: "Create an account" }).click();
-	await expect(page.getByLabel("Name")).toBeVisible();
+	await page.getByLabel("Email").fill(uniqueEmail());
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await expect(page.getByRole("alert")).toContainText(
+		"Incorrect email or password",
+	);
+	await page
+		.getByRole("button", { name: "Sign in with an emailed code instead" })
+		.click();
+	await expect(
+		page.getByRole("button", { name: "Continue with email" }),
+	).toBeVisible();
 });
 
 test("the home page introduces the app and leads to sign-up and sign-in", async ({

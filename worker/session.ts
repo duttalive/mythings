@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { randomToken, sha256Hex } from "./crypto";
+import { ApiError } from "./http";
 import type { AppEnv, UserRow } from "./types";
 
 export const SESSION_COOKIE = "mt_session";
@@ -88,6 +89,41 @@ export async function getSessionUser(
 
 	const { session_expires_at: _, session_created_at: __, ...user } = row;
 	return user;
+}
+
+/**
+ * Forgets the session this request was made with, if any, leaving the cookie
+ * to be replaced (signing in again while signed in).
+ */
+export async function endThisSession(c: Context<AppEnv>): Promise<void> {
+	const token = getCookie(c, SESSION_COOKIE);
+	if (token)
+		await c.env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?")
+			.bind(await sha256Hex(token))
+			.run();
+}
+
+/** How recently someone must have signed in to change their encryption keys. */
+export const RECENT_SIGN_IN_MS = 10 * 60 * 1000;
+
+/**
+ * Rejects with 403 `reauth_required` unless this session started within
+ * RECENT_SIGN_IN_MS. The app then has the person confirm with an emailed
+ * code, which starts a new session. Access mode has no sessions; Access
+ * itself vouches for the person.
+ */
+export async function requireRecentSignIn(c: Context<AppEnv>): Promise<void> {
+	if (c.env.AUTH_MODE === "access") return;
+	const token = getCookie(c, SESSION_COOKIE);
+	const row = token
+		? await c.env.DB.prepare(
+				"SELECT created_at FROM sessions WHERE token_hash = ?",
+			)
+				.bind(await sha256Hex(token))
+				.first<{ created_at: number }>()
+		: null;
+	if (!row || row.created_at <= Date.now() - RECENT_SIGN_IN_MS)
+		throw new ApiError(403, "reauth_required");
 }
 
 export async function destroySession(c: Context<AppEnv>): Promise<void> {

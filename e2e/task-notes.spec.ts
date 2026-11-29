@@ -3,10 +3,10 @@ import {
 	expectReady,
 	expectSynced,
 	open,
-	PASSWORD,
 	quickEntry,
 	row,
 	signUp,
+	turnOnEncryption,
 } from "./helpers";
 
 /** Opens the open to-do's Task Notes page (the card has no notes box). */
@@ -108,12 +108,7 @@ test("a to-do's notes are Task Notes: blocks, a full page, and search", async ({
 
 test("Task Notes stay readable with encryption on", async ({ page }) => {
 	await signUp(page);
-	await page.goto("/settings");
-	await page.getByRole("button", { name: "Turn on encryption…" }).click();
-	await page.getByLabel("I've saved my recovery key somewhere safe.").check();
-	await page.getByLabel("Your password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Turn on encryption" }).click();
-	await expect(page.getByText("End-to-end encryption is on.")).toBeVisible();
+	await turnOnEncryption(page);
 
 	await open(page, "/inbox");
 	await quickEntry(page, "Secret plan");

@@ -7,7 +7,7 @@ import { seedFile } from "./seed";
 
 const DIR = "docs/guide";
 const EMAIL = "sam@example.com";
-const PASSWORD = "guide-password-123";
+const PASSPHRASE = "guide-passphrase-123";
 
 test.describe.configure({ mode: "serial" });
 
@@ -61,18 +61,22 @@ async function open(page: Page, path: string) {
 	await ready(page);
 }
 
-async function mailLink(page: Page, pattern: RegExp): Promise<string> {
+/** The first match of `pattern` in the newest email to an address that has one. */
+async function fromMail(
+	page: Page,
+	pattern: RegExp,
+	to = EMAIL,
+): Promise<string> {
 	let link: string | undefined;
 	await expect
 		.poll(
 			async () => {
 				const res = await page.request.get(
-					`/api/dev/mail?to=${encodeURIComponent(EMAIL)}`,
+					`/api/dev/mail?to=${encodeURIComponent(to)}`,
 				);
 				const mails = (await res.json()) as { text: string }[];
 				link = mails
-					.reverse()
-					.map((m) => m.text.match(pattern)?.[0])
+					.map((m) => m.text.match(pattern)?.[1] ?? m.text.match(pattern)?.[0])
 					.find(Boolean);
 				return link;
 			},
@@ -129,8 +133,27 @@ test("guide screenshots", async ({ page, browser }) => {
 		page.getByRole("heading", { name: "Sign in to mythings" }),
 	).toBeVisible();
 	await shot(page, "login");
-	await page.getByRole("button", { name: "Forgot password?" }).click();
-	await shot(page, "forgot-password");
+
+	// A new address signing in: the account is made and asks for a name.
+	const newcomer = await browser.newContext({
+		baseURL: "http://localhost:4175",
+		viewport: { width: 1280, height: 800 },
+		deviceScaleFactor: 2,
+	});
+	const fresh = await newcomer.newPage();
+	const freshEmail = "alex@example.com";
+	await fresh.goto("/login");
+	await fresh.getByLabel("Email").fill(freshEmail);
+	await fresh.getByRole("button", { name: "Continue with email" }).click();
+	await fresh
+		.getByLabel("Code")
+		.fill(await fromMail(fresh, /enter this code: (\d{6})/, freshEmail));
+	await fresh.getByRole("button", { name: "Continue" }).click();
+	await expect(
+		fresh.getByRole("heading", { name: "Welcome to mythings" }),
+	).toBeVisible();
+	await shot(fresh, "signup-name");
+	await newcomer.close();
 
 	await page.goto("/signup");
 	await page.getByLabel("Name").fill("Sam Rivera");
@@ -142,10 +165,10 @@ test("guide screenshots", async ({ page, browser }) => {
 	).toBeVisible();
 	await shot(page, "signup-check-email");
 
-	await page.goto(await mailLink(page, /\/verify-email\?token=[\w-]+/));
-	await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
-	await shot(page, "signup-choose-password");
-	await page.getByRole("button", { name: "Create account" }).click();
+	await page
+		.getByLabel("Code")
+		.fill(await fromMail(page, /enter this code: (\d{6})/));
+	await page.getByRole("button", { name: "Continue" }).click();
 	await ready(page);
 	await shot(page, "first-today");
 
@@ -173,7 +196,13 @@ test("guide screenshots", async ({ page, browser }) => {
 	const other = await laptop.newPage();
 	await other.goto("/login");
 	await other.getByLabel("Email").fill(EMAIL);
-	await other.getByLabel("Password", { exact: true }).fill(PASSWORD);
+	await other.getByRole("button", { name: "Continue with email" }).click();
+	await expect(
+		other.getByRole("heading", { name: "Check your email" }),
+	).toBeVisible();
+	await other.goto(await fromMail(other, /\/email-sign-in\?token=[\w-]+/));
+	await expect(other.getByRole("button", { name: "Sign in" })).toBeVisible();
+	await shot(other, "email-link");
 	await other.getByRole("button", { name: "Sign in" }).click();
 	await ready(other);
 
@@ -558,8 +587,11 @@ test("guide screenshots", async ({ page, browser }) => {
 		const p = await phone.newPage();
 		await p.goto("/login");
 		await p.getByLabel("Email").fill(EMAIL);
-		await p.getByLabel("Password", { exact: true }).fill(PASSWORD);
-		await p.getByRole("button", { name: "Sign in" }).click();
+		await p.getByRole("button", { name: "Continue with email" }).click();
+		await p
+			.getByLabel("Code")
+			.fill(await fromMail(p, /enter this code: (\d{6})/));
+		await p.getByRole("button", { name: "Continue" }).click();
 		await expect(p.getByTestId("sync-status"))
 			.toHaveText("Synced", { timeout: 15_000 })
 			.catch(() => {});
@@ -622,8 +654,9 @@ test("guide screenshots", async ({ page, browser }) => {
 		await section(page, "security-off", "Security");
 		await page.getByRole("button", { name: "Turn on encryption…" }).click();
 		await expect(page.getByTestId("recovery-key")).toBeVisible();
+		await page.getByLabel("Encryption passphrase").fill(PASSPHRASE);
+		await page.getByLabel("Repeat passphrase").fill(PASSPHRASE);
 		await page.getByLabel("I've saved my recovery key somewhere safe.").check();
-		await page.getByLabel("Your password").fill(PASSWORD);
 		await section(page, "encryption-turn-on", "Security");
 		await page
 			.getByRole("button", { name: "Turn on encryption", exact: true })
@@ -632,6 +665,25 @@ test("guide screenshots", async ({ page, browser }) => {
 			timeout: 30_000,
 		});
 		await section(page, "security-on", "Security");
+
+		// As if the sign-in were a while ago: changes ask to confirm by email.
+		await page.route("**/api/keys", (route) =>
+			route.request().method() === "PUT"
+				? route.fulfill({
+						status: 403,
+						contentType: "application/json",
+						body: JSON.stringify({ error: "reauth_required" }),
+					})
+				: route.continue(),
+		);
+		await page.getByRole("button", { name: "New recovery key…" }).click();
+		await page.getByLabel("I've saved my recovery key somewhere safe.").check();
+		await page.getByRole("button", { name: "Save new recovery key" }).click();
+		await expect(page.getByText("Confirm it's you")).toBeVisible();
+		await section(page, "confirm-its-you", "Security");
+		await page.getByRole("button", { name: "Cancel" }).click();
+		await page.unroute("**/api/keys");
+
 		await page.getByRole("button", { name: "Set passcode…" }).click();
 		await page.getByLabel("New passcode").fill("135791");
 		await page.getByLabel("Repeat passcode").fill("135791");
@@ -658,7 +710,7 @@ test("guide screenshots", async ({ page, browser }) => {
 		await expect(
 			other.getByRole("heading", { name: "Unlock your data" }),
 		).toBeVisible({ timeout: 30_000 });
-		await shot(other, "unlock-password");
+		await shot(other, "unlock-passphrase");
 		await other.getByRole("button", { name: "Use my recovery key" }).click();
 		await shot(other, "unlock-recovery");
 		await other.getByRole("button", { name: "I don't have it" }).click();

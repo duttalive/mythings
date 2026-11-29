@@ -2,6 +2,7 @@
 // device's passcode (SPEC §8.5).
 
 import { type FormEvent, useId, useState } from "react";
+import { MIN_PASSPHRASE_LENGTH } from "../../shared/crypto/password";
 import { ApiError } from "../api";
 import { useAuth } from "../auth/AuthGate";
 import { PasswordInput } from "../components/PasswordInput";
@@ -15,9 +16,11 @@ import {
 	buttonClass as primaryClass,
 } from "../components/ui";
 import {
+	changePassphrase,
 	disableEncryption,
 	enableEncryption,
 	newRecoveryKey,
+	PassphraseTooShort,
 	removePasscode,
 	replaceRecoveryKey,
 	setPasscode,
@@ -29,6 +32,7 @@ import {
 	loadAutoLock,
 	saveAutoLock,
 } from "./autoLock";
+import { useRecentSignIn } from "./ConfirmByEmail";
 import { RecoveryKeyCard } from "./RecoveryKeyCard";
 
 const statusClass = "mt-1 text-xs text-[var(--fg-muted)]";
@@ -36,25 +40,35 @@ const statusClass = "mt-1 text-xs text-[var(--fg-muted)]";
 export const MIN_PASSCODE_LENGTH = 6;
 
 function errorText(err: unknown): string {
-	if (err instanceof ApiError) {
-		if (err.code === "wrong_password") return "That's not your password.";
-		if (err.code === "too_many_attempts")
-			return "Too many attempts. Wait a minute and try again.";
-	}
+	if (err instanceof PassphraseTooShort)
+		return `Use at least ${MIN_PASSPHRASE_LENGTH} characters for your passphrase.`;
+	if (err instanceof ApiError && err.code === "too_many_attempts")
+		return "Too many attempts. Wait a minute and try again.";
 	return "Something went wrong. Check your connection and try again.";
 }
 
-type Panel = "enable" | "disable" | "recovery" | "passcode" | null;
+type Panel =
+	| "enable"
+	| "disable"
+	| "recovery"
+	| "passphrase"
+	| "passcode"
+	| null;
 
 export function SecuritySettings() {
 	const { user, updateUser } = useAuth();
 	const crypto = useCryptoState();
 	const [panel, setPanel] = useState<Panel>(null);
 	const [status, setStatus] = useState<string | null>(null);
+	const { run, prompt } = useRecentSignIn();
 
 	const done = (text: string) => {
 		setPanel(null);
 		setStatus(text);
+	};
+	const open = (next: Panel) => {
+		setStatus(null);
+		setPanel(next);
 	};
 
 	return (
@@ -79,18 +93,26 @@ export function SecuritySettings() {
 				}
 			>
 				{panel === null &&
+					!prompt &&
 					(user.encrypted ? (
 						<span className="flex flex-wrap gap-2">
 							<button
 								type="button"
-								onClick={() => setPanel("recovery")}
+								onClick={() => open("passphrase")}
+								className={buttonClass}
+							>
+								Change passphrase…
+							</button>
+							<button
+								type="button"
+								onClick={() => open("recovery")}
 								className={buttonClass}
 							>
 								New recovery key…
 							</button>
 							<button
 								type="button"
-								onClick={() => setPanel("disable")}
+								onClick={() => open("disable")}
 								className={dangerOutlineClass}
 							>
 								Turn off…
@@ -99,53 +121,63 @@ export function SecuritySettings() {
 					) : (
 						<button
 							type="button"
-							onClick={() => {
-								setStatus(null);
-								setPanel("enable");
-							}}
+							onClick={() => open("enable")}
 							className={primaryClass}
 						>
 							Turn on encryption…
 						</button>
 					))}
 			</ActionRow>
-			{panel === "enable" && (
-				<KeyPanel
-					intro="Before you turn it on, save your recovery key. If you forget your password, it's the only way to read your tasks: we can't reset encryption for you."
-					action="Turn on encryption"
+			{prompt}
+			{!prompt && panel === "enable" && (
+				<EnablePanel
 					onCancel={() => setPanel(null)}
-					onSubmit={async (password, recovery) => {
-						updateUser(await enableEncryption(user, password, recovery));
-						done(
-							"Encryption is on. Your tasks are being encrypted; your other devices will ask for your password once.",
-						);
-					}}
+					onSubmit={(passphrase, recovery) =>
+						run(async () => {
+							updateUser(await enableEncryption(user, passphrase, recovery));
+							done(
+								"Encryption is on. Your tasks are being encrypted; your other devices will ask for your encryption passphrase once.",
+							);
+						})
+					}
 				/>
 			)}
-			{panel === "recovery" && (
-				<KeyPanel
-					intro="Your old recovery key will stop working."
-					action="Save new recovery key"
+			{!prompt && panel === "passphrase" && (
+				<PassphrasePanel
 					onCancel={() => setPanel(null)}
-					onSubmit={async (password, recovery) => {
-						await replaceRecoveryKey(user, password, recovery);
-						done(
-							"Your new recovery key is ready. The old one no longer works.",
-						);
-					}}
+					onSubmit={(passphrase) =>
+						run(async () => {
+							await changePassphrase(passphrase);
+							done(
+								"Your encryption passphrase is changed. Use the new one to unlock your other devices.",
+							);
+						})
+					}
 				/>
 			)}
-			{panel === "disable" && (
-				<PasswordPanel
-					intro="Your tasks will be stored without end-to-end encryption again. Any passcode on this device is removed."
-					action="Turn off encryption"
-					danger
+			{!prompt && panel === "recovery" && (
+				<RecoveryPanel
 					onCancel={() => setPanel(null)}
-					onSubmit={async (password) => {
-						if (crypto.passcode) await removePasscode(user.id);
-						updateUser(await disableEncryption(user, password));
-						done("Encryption is off. Your tasks are being decrypted.");
-					}}
+					onSubmit={(recovery) =>
+						run(async () => {
+							await replaceRecoveryKey(recovery);
+							done(
+								"Your new recovery key is ready. The old one no longer works.",
+							);
+						})
+					}
+				/>
+			)}
+			{!prompt && panel === "disable" && (
+				<DisablePanel
+					onCancel={() => setPanel(null)}
+					onSubmit={() =>
+						run(async () => {
+							updateUser(await disableEncryption());
+							if (crypto.passcode) await removePasscode(user.id);
+							done("Encryption is off. Your tasks are being decrypted.");
+						})
+					}
 				/>
 			)}
 
@@ -159,22 +191,138 @@ export function SecuritySettings() {
 	);
 }
 
-function PasswordField({
+/** Submits, showing errors; `onSubmit` resolves false while "Confirm it's you" shows. */
+function useSubmit(onSubmit: () => Promise<boolean>) {
+	const [error, setError] = useState<string | null>(null);
+	const [busy, setBusy] = useState(false);
+	const submit = async (e: FormEvent) => {
+		e.preventDefault();
+		setBusy(true);
+		setError(null);
+		try {
+			await onSubmit();
+		} catch (err) {
+			setError(errorText(err));
+		}
+		setBusy(false);
+	};
+	return { error, busy, submit };
+}
+
+/** A new encryption passphrase, typed twice. */
+export function NewPassphraseFields({
 	value,
+	repeat,
 	onChange,
-	label = "Your password",
+	onRepeatChange,
 	describedBy,
+	label = "Encryption passphrase",
 }: {
 	value: string;
+	repeat: string;
 	onChange: (value: string) => void;
-	label?: string;
-	/** The id of an error about this field, read out with it. */
+	onRepeatChange: (value: string) => void;
 	describedBy?: string;
+	label?: string;
 }) {
 	const id = useId();
-	const { user } = useAuth();
+	const repeatId = useId();
+	const hintId = useId();
+	const mismatch = repeat !== "" && repeat !== value;
 	return (
-		<div className="flex flex-col gap-1 text-sm">
+		<>
+			<div className="flex flex-col gap-1 text-sm">
+				<label htmlFor={id}>{label}</label>
+				<PasswordInput
+					id={id}
+					autoComplete="new-password"
+					value={value}
+					onChange={(e) => onChange(e.target.value)}
+					aria-describedby={describedBy ? `${hintId} ${describedBy}` : hintId}
+					className={inputClass}
+				/>
+				<p id={hintId} className="text-xs text-[var(--fg-muted)]">
+					At least {MIN_PASSPHRASE_LENGTH} characters. You'll type it once on
+					each new device. It's separate from how you sign in.
+				</p>
+			</div>
+			<div className="flex flex-col gap-1 text-sm">
+				<label htmlFor={repeatId}>Repeat passphrase</label>
+				<PasswordInput
+					id={repeatId}
+					autoComplete="new-password"
+					value={repeat}
+					onChange={(e) => onRepeatChange(e.target.value)}
+					aria-invalid={mismatch || undefined}
+					className={inputClass}
+				/>
+				{mismatch && (
+					<p className="text-xs text-overdue">The passphrases don't match.</p>
+				)}
+			</div>
+		</>
+	);
+}
+
+function Buttons({
+	busy,
+	disabled,
+	action,
+	danger,
+	onCancel,
+}: {
+	busy: boolean;
+	disabled?: boolean;
+	action: string;
+	danger?: boolean;
+	onCancel: () => void;
+}) {
+	return (
+		<span className="flex gap-2">
+			<button
+				type="submit"
+				disabled={busy || disabled}
+				aria-busy={busy}
+				className={danger ? dangerClass : primaryClass}
+			>
+				{busy ? "Saving…" : action}
+			</button>
+			<button type="button" onClick={onCancel} className={buttonClass}>
+				Cancel
+			</button>
+		</span>
+	);
+}
+
+function ErrorLine({ id, error }: { id: string; error: string | null }) {
+	return (
+		error && (
+			<p id={id} role="alert" className={errorClass}>
+				{error}
+			</p>
+		)
+	);
+}
+
+/** Turning encryption on: a passphrase and a recovery key, confirmed as saved. */
+function EnablePanel({
+	onSubmit,
+	onCancel,
+}: {
+	onSubmit: (passphrase: string, recovery: string) => Promise<boolean>;
+	onCancel: () => void;
+}) {
+	const { user } = useAuth();
+	const [recovery] = useState(newRecoveryKey);
+	const [saved, setSaved] = useState(false);
+	const [passphrase, setPassphrase] = useState("");
+	const [repeat, setRepeat] = useState("");
+	const errorId = useId();
+	const { error, busy, submit } = useSubmit(() =>
+		onSubmit(passphrase, recovery),
+	);
+	return (
+		<form onSubmit={submit} className="flex flex-col gap-3 py-3">
 			<input
 				type="email"
 				autoComplete="username"
@@ -182,139 +330,132 @@ function PasswordField({
 				readOnly
 				hidden
 			/>
-			<label htmlFor={id}>{label}</label>
-			<PasswordInput
-				id={id}
-				autoComplete="current-password"
-				value={value}
-				onChange={(e) => onChange(e.target.value)}
-				aria-describedby={describedBy}
-				className={inputClass}
+			<p className="text-sm text-[var(--fg-muted)]">
+				Choose an encryption passphrase and save your recovery key. If you
+				forget the passphrase, the recovery key is the only way to read your
+				tasks: we can't reset encryption for you.
+			</p>
+			<NewPassphraseFields
+				value={passphrase}
+				repeat={repeat}
+				onChange={setPassphrase}
+				onRepeatChange={setRepeat}
+				describedBy={error ? errorId : undefined}
 			/>
-		</div>
-	);
-}
-
-/** A new recovery key, confirmed as saved, plus the password. */
-function KeyPanel({
-	intro,
-	action,
-	onSubmit,
-	onCancel,
-}: {
-	intro: string;
-	action: string;
-	onSubmit: (password: string, recovery: string) => Promise<void>;
-	onCancel: () => void;
-}) {
-	const [recovery] = useState(newRecoveryKey);
-	const [saved, setSaved] = useState(false);
-	const [password, setPassword] = useState("");
-	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
-	const errorId = useId();
-
-	const submit = async (e: FormEvent) => {
-		e.preventDefault();
-		setBusy(true);
-		setError(null);
-		try {
-			await onSubmit(password, recovery);
-		} catch (err) {
-			setError(errorText(err));
-			setBusy(false);
-		}
-	};
-
-	return (
-		<form onSubmit={submit} className="flex flex-col gap-3 py-3">
-			<p className="text-sm text-[var(--fg-muted)]">{intro}</p>
 			<RecoveryKeyCard
 				recoveryKey={recovery}
 				saved={saved}
 				onSavedChange={setSaved}
 			/>
-			<PasswordField
-				value={password}
-				onChange={setPassword}
-				describedBy={error ? errorId : undefined}
+			<ErrorLine id={errorId} error={error} />
+			<Buttons
+				busy={busy}
+				disabled={!saved || passphrase === "" || passphrase !== repeat}
+				action="Turn on encryption"
+				onCancel={onCancel}
 			/>
-			{error && (
-				<p id={errorId} role="alert" className={errorClass}>
-					{error}
-				</p>
-			)}
-			<span className="flex gap-2">
-				<button
-					type="submit"
-					disabled={busy || !saved || password === ""}
-					aria-busy={busy}
-					className={primaryClass}
-				>
-					{busy ? "Saving…" : action}
-				</button>
-				<button type="button" onClick={onCancel} className={buttonClass}>
-					Cancel
-				</button>
-			</span>
 		</form>
 	);
 }
 
-function PasswordPanel({
-	intro,
-	action,
-	danger,
+function PassphrasePanel({
 	onSubmit,
 	onCancel,
 }: {
-	intro: string;
-	action: string;
-	danger?: boolean;
-	onSubmit: (password: string) => Promise<void>;
+	onSubmit: (passphrase: string) => Promise<boolean>;
 	onCancel: () => void;
 }) {
-	const [password, setPassword] = useState("");
-	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
+	const { user } = useAuth();
+	const [passphrase, setPassphrase] = useState("");
+	const [repeat, setRepeat] = useState("");
 	const errorId = useId();
-	const submit = async (e: FormEvent) => {
-		e.preventDefault();
-		setBusy(true);
-		setError(null);
-		try {
-			await onSubmit(password);
-		} catch (err) {
-			setError(errorText(err));
-			setBusy(false);
-		}
-	};
+	const { error, busy, submit } = useSubmit(() => onSubmit(passphrase));
 	return (
 		<form onSubmit={submit} className="flex flex-col gap-3 py-3">
-			<p className="text-sm text-[var(--fg-muted)]">{intro}</p>
-			<PasswordField
-				value={password}
-				onChange={setPassword}
+			<input
+				type="email"
+				autoComplete="username"
+				value={user.email}
+				readOnly
+				hidden
+			/>
+			<p className="text-sm text-[var(--fg-muted)]">
+				Your devices that are already unlocked stay unlocked. New devices will
+				ask for the new passphrase.
+			</p>
+			<NewPassphraseFields
+				label="New encryption passphrase"
+				value={passphrase}
+				repeat={repeat}
+				onChange={setPassphrase}
+				onRepeatChange={setRepeat}
 				describedBy={error ? errorId : undefined}
 			/>
-			{error && (
-				<p id={errorId} role="alert" className={errorClass}>
-					{error}
-				</p>
-			)}
-			<span className="flex gap-2">
-				<button
-					type="submit"
-					disabled={busy || password === ""}
-					aria-busy={busy}
-					className={danger ? dangerClass : primaryClass}
-				>
-					{busy ? "Saving…" : action}
-				</button>
-				<button type="button" onClick={onCancel} className={buttonClass}>
-					Cancel
-				</button>
-			</span>
+			<ErrorLine id={errorId} error={error} />
+			<Buttons
+				busy={busy}
+				disabled={passphrase === "" || passphrase !== repeat}
+				action="Change passphrase"
+				onCancel={onCancel}
+			/>
+		</form>
+	);
+}
+
+function RecoveryPanel({
+	onSubmit,
+	onCancel,
+}: {
+	onSubmit: (recovery: string) => Promise<boolean>;
+	onCancel: () => void;
+}) {
+	const [recovery] = useState(newRecoveryKey);
+	const [saved, setSaved] = useState(false);
+	const errorId = useId();
+	const { error, busy, submit } = useSubmit(() => onSubmit(recovery));
+	return (
+		<form onSubmit={submit} className="flex flex-col gap-3 py-3">
+			<p className="text-sm text-[var(--fg-muted)]">
+				Your old recovery key will stop working.
+			</p>
+			<RecoveryKeyCard
+				recoveryKey={recovery}
+				saved={saved}
+				onSavedChange={setSaved}
+			/>
+			<ErrorLine id={errorId} error={error} />
+			<Buttons
+				busy={busy}
+				disabled={!saved}
+				action="Save new recovery key"
+				onCancel={onCancel}
+			/>
+		</form>
+	);
+}
+
+function DisablePanel({
+	onSubmit,
+	onCancel,
+}: {
+	onSubmit: () => Promise<boolean>;
+	onCancel: () => void;
+}) {
+	const errorId = useId();
+	const { error, busy, submit } = useSubmit(onSubmit);
+	return (
+		<form onSubmit={submit} className="flex flex-col gap-3 py-3">
+			<p className="text-sm text-[var(--fg-muted)]">
+				Your tasks will be stored without end-to-end encryption again. Any
+				passcode on this device is removed.
+			</p>
+			<ErrorLine id={errorId} error={error} />
+			<Buttons
+				busy={busy}
+				danger
+				action="Turn off encryption"
+				onCancel={onCancel}
+			/>
 		</form>
 	);
 }
@@ -425,7 +566,7 @@ function PasscodeSettings({
 				<form onSubmit={submit} className="flex flex-col gap-3 py-3">
 					<p className="text-sm text-[var(--fg-muted)]">
 						This device only. A longer passcode is harder to guess. If you
-						forget it, sign in with your password instead.
+						forget it, unlock with your encryption passphrase instead.
 					</p>
 					<div className="flex flex-col gap-1 text-sm">
 						<label htmlFor={firstId}>New passcode</label>

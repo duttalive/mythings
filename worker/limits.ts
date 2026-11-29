@@ -27,7 +27,7 @@ export const LOGIN_LOCK_MS = 15 * MINUTE_MS;
  */
 export async function countEmail(
 	env: Env,
-	kind: "signup" | "reset",
+	kind: "signin",
 	email: string,
 ): Promise<void> {
 	const now = Date.now();

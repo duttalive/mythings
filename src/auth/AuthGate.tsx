@@ -15,9 +15,8 @@ import { HomePage } from "../home/HomePage";
 import { applyTheme } from "../lib/theme";
 import { forgetPushSubscription } from "../push/notifications";
 import { clearCachedUser, loadCachedUser, saveCachedUser } from "./cachedUser";
+import { EmailLinkPage } from "./EmailLinkPage";
 import { LoginPage } from "./LoginPage";
-import { ResetPasswordPage } from "./ResetPasswordPage";
-import { VerifyEmailPage } from "./VerifyEmailPage";
 
 type AuthContextValue = {
 	user: Me;
@@ -36,7 +35,16 @@ export function useAuth(): AuthContextValue {
 	return value;
 }
 
-const AUTH_PATHS = new Set(["/", "/login", "/signup"]);
+// Pages the app itself doesn't have: signing in lands on Today. The last two
+// are from emails sent before 2.10.0.
+const AUTH_PATHS = new Set([
+	"/",
+	"/login",
+	"/signup",
+	"/email-sign-in",
+	"/verify-email",
+	"/reset-password",
+]);
 
 type State =
 	| { status: "loading" }
@@ -139,18 +147,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
 		else delete document.documentElement.dataset.titles;
 	}, [oneLine]);
 
-	// A reset link works whether or not someone is signed in on this device.
+	// A sign-in link works whether or not someone is signed in on this device
+	// (it may be opened on a device someone else uses).
 	if (
-		window.location.pathname === "/reset-password" &&
+		window.location.pathname === "/email-sign-in" &&
 		state.status !== "loading"
 	)
-		return <ResetPasswordPage onSignedIn={signIn} />;
-	// So does a sign-up link (it may be opened on a device someone else uses).
-	if (
-		window.location.pathname === "/verify-email" &&
-		state.status !== "loading"
-	)
-		return <VerifyEmailPage onSignedIn={signIn} />;
+		return <EmailLinkPage onSignedIn={signIn} />;
 	// First visit to the home page: show it straight away instead of a blank
 	// screen while we ask the server (a device that was signed in has a cached user).
 	if (state.status === "loading")

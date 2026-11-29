@@ -11,7 +11,7 @@ This guide walks through every feature and flow, end to end, with a screenshot o
 
 ## Contents
 
-1. [Getting started](#1-getting-started): [home page](#11-the-home-page) · [creating an account](#12-creating-an-account) · [signing in and out](#13-signing-in-and-out) · [forgot your password](#14-forgot-your-password) · [installing](#15-installing-the-app) · [updates](#16-updates) · [your first five minutes](#17-your-first-five-minutes)
+1. [Getting started](#1-getting-started): [home page](#11-the-home-page) · [creating an account](#12-creating-an-account) · [signing in and out](#13-signing-in-and-out) · [if you had a password](#14-if-you-had-a-password) · [installing](#15-installing-the-app) · [updates](#16-updates) · [your first five minutes](#17-your-first-five-minutes)
 2. [The screen at a glance](#2-the-screen-at-a-glance): [the sidebar](#21-the-sidebar) · [tabs](#23-tabs-desktop)
 3. [Core ideas](#3-core-ideas)
 4. [The lists](#4-the-lists): [Inbox](#41-inbox) · [Today](#42-today) · [Upcoming](#43-upcoming) · [Anytime](#44-anytime) · [Someday](#45-someday) · [Overdue](#46-overdue) · [Logbook](#47-logbook) · [Trash](#48-trash) · [Deadlines](#49-deadlines) · [filtering a list](#410-filtering-a-list)
@@ -58,7 +58,7 @@ What's on it:
 
 ### 1.2 Creating an account
 
-Signing up takes three short steps: tell us who you are, confirm your email, then choose a password on the page the email links to.
+There's no password to choose: you sign up, and later sign in, with a code or link we email you.
 
 **Step 1: your name and email**
 
@@ -68,23 +68,16 @@ Signing up takes three short steps: tell us who you are, confirm your email, the
 
 ![The "Create your account" form with Name and Email fields and a Create account button](docs/guide/signup.jpg)
 
-**Step 2: check your email**
+**Step 2: the code or the link**
 
-A **Check your email** screen appears, showing the address we sent the link to. No account exists yet at this point.
+A **Check your email** screen appears, showing the address we wrote to. The email has a **Create my account** button and a 6-digit code; either one works.
 
-![The "Check your email" screen confirming a link was sent to sam@example.com](docs/guide/signup-check-email.jpg)
+![The "Check your email" screen with a Code field, a Continue button, "resend" and "Use a different email"](docs/guide/signup-check-email.jpg)
 
-- **No email?** Check your spam folder. After a short wait the screen lets you send it again.
+- **The code:** type it (or paste it) into **Code** and choose **Continue**. Handy when the email is on your phone and you're signing up on a computer.
+- **The link:** opens a page that asks you to confirm with one more button, so nothing happens until you choose it. It works in any browser, not just the one you started in.
+- **No email?** Check your spam folder. After a short wait the screen lets you send it again; only the newest code and link work.
 - **Typed the wrong address?** Choose **Use a different email** to go back to step 1.
-
-**Step 3: choose your password**
-
-Open the link in the email. The **Finish creating your account** page shows the confirmed email address, your name (prefilled, so you can still change it) and a **Password** field.
-
-![The "Finish creating your account" page with the confirmed email, a Name field and a Password field](docs/guide/signup-choose-password.jpg)
-
-1. Choose a password of **at least 8 characters**. The eye icon shows or hides what you've typed.
-2. Choose **Create account**.
 
 You're signed in and taken to an empty Today, ready to go:
 
@@ -92,26 +85,31 @@ You're signed in and taken to an empty Today, ready to go:
 
 Good to know:
 
-- You choose your password on the page the link opens, so nobody can sign up with your address and set a password for you.
-- If the email already has an account, you get an email saying so instead, and the screen looks exactly the same. mythings never reveals which addresses have accounts.
-- Links expire after a while and work only once. If one has expired or was already used, the page says so; start again from Sign up.
+- Codes and links work once, for a short while. A code also stops working after a few wrong tries; send a new one.
+- If the email already has an account, you're simply signed in to it. The screens look exactly the same either way: mythings never reveals which addresses have accounts.
 - If you ask for emails too often, you'll be asked to wait a little before trying again.
-- Your password never leaves your device as you typed it: the app sends a key made from it instead. Nothing changes for you, but it's what makes [end-to-end encryption](#17-encryption-and-passcode) possible.
+- Never share a code. mythings will never ask you for one.
 
 ### 1.3 Signing in and out
 
 **Signing in**
 
-Go to `/login` (or choose **Sign in** on the home page), enter your **Email** and **Password**, and choose **Sign in**.
+Go to `/login` (or choose **Sign in** on the home page), enter your **Email** and choose **Continue with email**. Then enter the code from the email, or open its **Sign in** link, just like when [creating an account](#12-creating-an-account).
 
-![The "Sign in to mythings" form with Email, Password, a "Forgot password?" link and a Sign in button](docs/guide/login.jpg)
+![The "Sign in to mythings" form with an Email field, "Continue with email", "Create an account" and "Sign in with a password"](docs/guide/login.jpg)
 
-- **Forgot password?** (next to the Password label) starts a [password reset](#14-forgot-your-password).
+Opening the link shows whose sign-in it is, with a **Sign in** button:
+
+![The page an emailed link opens: "Sign in to mythings. Continue as sam@example.com." with a Sign in button](docs/guide/email-link.jpg)
+
+- If you sign in with an address that doesn't have an account yet, one is created and you're asked **What should we call you?** first.
+
+  ![The "Welcome to mythings" screen asking "What should we call you?" with a Continue button](docs/guide/signup-name.jpg)
+
 - **New here? Create an account** switches to [sign-up](#12-creating-an-account).
-- After several unsuccessful attempts you'll be asked to wait before trying again, or to reset your password.
 - After a long time you'll be asked to sign in again, even on a device you use every day.
-- While it's working, the button says what it's doing (**Signing in…**), and the same goes for creating an account, saving a new password and unlocking.
-- If your account uses [end-to-end encryption](#17-encryption-and-passcode), signing in also unlocks your tasks on that device: there's nothing else to type.
+- While it's working, the button says what it's doing (**Sending…**, **Signing in…**), and the same goes for unlocking.
+- If your account uses [end-to-end encryption](#17-encryption-and-passcode), a new device also asks for your **encryption passphrase** once.
 
 **Signing out**
 
@@ -119,19 +117,12 @@ Go to `/login` (or choose **Sign in** on the home page), enter your **Email** an
 
 To sign out everywhere at once, use **Settings → Account → Sign out everywhere…**.
 
-### 1.4 Forgot your password
+### 1.4 If you had a password
 
-1. On the sign-in page choose **Forgot password?**.
-2. Enter your email and choose **Send reset link**. (**Back to sign in** returns to the form.)
+Accounts made before version 2.10.0 have a password, and for now it still works: choose **Sign in with a password** under the sign-in form. Passwords are going away in a coming update, so get used to the emailed code: it always works, and there's nothing to forget.
 
-   ![The "Reset your password" form with an Email field and a "Send reset link" button](docs/guide/forgot-password.jpg)
-
-3. The screen confirms that if an account exists for that address, a link is on its way. It says the same either way, so nobody can use it to find out who has an account.
-4. Open the link, choose a new password, and you're signed in.
-
-Reset links also expire and work only once; ask for a new one if needed.
-
-If you've turned on [end-to-end encryption](#17-encryption-and-passcode), a new password doesn't unlock your tasks by itself: a device that's already unlocked keeps working (and updates your password for the others), and on any other device you'll be asked for your **recovery key** once. See [17.1](#171-end-to-end-encryption).
+- Forgot your password? Sign in with an emailed code instead. Passwords can no longer be changed or reset.
+- If you turned on [end-to-end encryption](#17-encryption-and-passcode) before 2.10.0, your **encryption passphrase** is your password. You can change it in Settings → Security.
 
 ### 1.5 Installing the app
 
@@ -1181,11 +1172,11 @@ Saved with your account, so the sidebar is the same on all your devices. Every v
 
 ### 16.8 Account
 
-![Account settings: Signed in as sam@example.com with Sign out, a Name field with Save, Password with Change password…, and Sign out of all devices with a red "Sign out everywhere…" button](docs/guide/settings-account.jpg)
+![Account settings: Signed in as sam@example.com with Sign out, a Name field with Save, "How you sign in", and Sign out of all devices with a red "Sign out everywhere…" button](docs/guide/settings-account.jpg)
 
 - **Signed in as** your email, with **Sign out**.
 - **Name:** change it and choose **Save** (greyed out until you've changed something). Leave it empty to remove your name.
-- **Change password…:** asks for your current password and the new one; other devices are signed out. With encryption on, your tasks stay readable with the new password.
+- **How you sign in:** with a code or link we email you. Accounts that have a password from before see a note that it still works for now ([1.4](#14-if-you-had-a-password)).
 - **Sign out of all devices:** **Sign out everywhere…** signs out every device, including this one, after you confirm.
 
 ### 16.9 About
@@ -1212,52 +1203,60 @@ It's off until you turn it on. In **Settings → Security** it looks like this:
 **Turning it on**
 
 1. Open **Settings → Security** and choose **Turn on encryption…**.
-2. Your **recovery key** appears: eight groups of four letters and digits.
+2. Choose an **Encryption passphrase** of at least 8 characters and type it again in **Repeat passphrase**. It's separate from how you sign in: you'll type it once on each new device to read your tasks there.
+3. Your **recovery key** appears: eight groups of four letters and digits. **Copy** or **Download** it (the download is a small text file) and keep it somewhere safe, such as a password manager. Don't keep it only on this device.
 
-   ![Turning encryption on: the recovery key in a box with Copy and Download buttons, "I've saved my recovery key somewhere safe" ticked, a password field, and Turn on encryption and Cancel](docs/guide/encryption-turn-on.jpg)
+   ![Turning encryption on: Encryption passphrase and Repeat passphrase fields, the recovery key in a box with Copy and Download buttons, "I've saved my recovery key somewhere safe" ticked, and Turn on encryption and Cancel](docs/guide/encryption-turn-on.jpg)
 
-3. **Copy** or **Download** it (the download is a small text file) and keep it somewhere safe, such as a password manager. Don't keep it only on this device.
-4. Tick **I've saved my recovery key somewhere safe**, enter **Your password**, and choose **Turn on encryption**.
+4. Tick **I've saved my recovery key somewhere safe** and choose **Turn on encryption**.
 5. Everything already in your account is encrypted in the background. Keep the app open and online for a moment; it finishes on its own the next time any of your devices is online, too.
 
 When it's done, Security says **End-to-end encryption is on**:
 
-![Security settings with encryption on: "New recovery key…" and "Turn off…" buttons, and "Set passcode…"](docs/guide/security-on.jpg)
+![Security settings with encryption on: "Change passphrase…", "New recovery key…" and "Turn off…" buttons, and "Set passcode…"](docs/guide/security-on.jpg)
 
-Your other devices notice the change and ask for your password once (see below).
+Your other devices notice the change and ask for your passphrase once (see below).
+
+**Confirming it's you**
+
+Turning encryption on or off, changing the passphrase and making a new recovery key need a recent sign-in. If you signed in a while ago, Security first shows **Confirm it's you**: choose **Email me a code**, enter the code, choose **Confirm**, and the change goes ahead.
+
+![Confirm it's you: a note that a code will be emailed to sam@example.com, with "Email me a code" and Cancel](docs/guide/confirm-its-you.jpg)
 
 **Using encrypted tasks**
 
 Everything works as before: Quick Find, tags, repeats, reminders, drag and drop and offline use. Your devices decrypt as you go.
 
-- **Signing in on a device:** your password unlocks your tasks straight away.
-- **A device that was already signed in** shows **Unlock your data** once: enter your password and choose **Unlock**.
+- **On a new device**, after signing in you see **Unlock your data** once: enter your **Encryption passphrase** and choose **Unlock**. That device then stays unlocked until you sign out.
 
-  ![The "Unlock your data" screen: "Your tasks are end-to-end encrypted. Enter your password to read them on this device." with a Password field, Unlock, "Use my recovery key" and "Sign out"](docs/guide/unlock-password.jpg)
+  ![The "Unlock your data" screen asking for the encryption passphrase, with Unlock, "Use my recovery key" and "Sign out"](docs/guide/unlock-passphrase.jpg)
 
 - **Reminders** show the task's title on devices that can read it. On a device locked with a passcode, or one that can't read it yet, the reminder says only that a task is due.
 - **Export** gives you a readable file, decrypted on your device. **Import** works as usual; imported items are encrypted on your device before they're saved.
 - **Signing out** removes this device's ability to read your tasks until you sign in again.
 
+**Changing your passphrase**
+
+Choose **Change passphrase…** in Settings → Security, type the new one twice and choose **Change passphrase**. Devices that are already unlocked stay unlocked; new ones ask for the new passphrase.
+
 **Your recovery key**
 
-The recovery key is the only way to read your tasks if you forget your password: we can't reset encryption for you.
+The recovery key is the only way to read your tasks if you forget your passphrase: we can't reset encryption for you.
 
-- After a **password reset**, a device that's already unlocked keeps working. Any other device shows **Unlock your data**: choose **Use my recovery key**, type the key (capitals, spaces and dashes don't matter) and your new password, then **Unlock**. From then on, the new password works everywhere.
+- **Forgot your passphrase?** On **Unlock your data**, choose **Use my recovery key**, type the key (capitals, spaces and dashes don't matter), choose a **New encryption passphrase**, then **Unlock**. From then on, the new passphrase works everywhere.
 
-  ![Unlocking with the recovery key: Recovery key and Current password fields, Unlock, "Use my password", "I don't have it" and "Sign out"](docs/guide/unlock-recovery.jpg)
+  ![Unlocking with the recovery key: Recovery key, New encryption passphrase and Repeat passphrase fields, Unlock, "Use my passphrase", "I don't have it" and "Sign out"](docs/guide/unlock-recovery.jpg)
 
-- **New recovery key…** in Settings → Security makes a new one; the old one stops working. Save the new one just like the first.
-- If you've lost both your password and your recovery key, choose **I don't have it** on the unlock screen to **start over**:
+- **New recovery key…** in Settings → Security makes a new one; the old one stops working. Your passphrase stays the same. Save the new key just like the first.
+- If you've lost both your passphrase and your recovery key, choose **I don't have it** on the unlock screen to **start over**:
 
-  ![The "Start over with encryption" screen: a warning that old encrypted tasks can't be read by anyone, a new recovery key with Copy and Download, a Current password field, and Start over](docs/guide/unlock-start-over.jpg)
+  ![The "Start over with encryption" screen: a warning that old encrypted tasks can't be read by anyone, a new recovery key with Copy and Download, new passphrase fields, and Start over](docs/guide/unlock-start-over.jpg)
 
-  You get a new recovery key and can keep using mythings, but anything encrypted before can't be read again and shows a lock (🔒). You can delete those items.
-- **Changing your password** in Settings keeps everything readable; you don't need the recovery key for that.
+  You get a new passphrase and recovery key and can keep using mythings, but anything encrypted before can't be read again and shows a lock (🔒). You can delete those items.
 
 **Turning it off**
 
-Choose **Turn off…** in Settings → Security and enter your password. Your tasks are decrypted on your devices and stored without end-to-end encryption again, and any passcode on this device is removed.
+Choose **Turn off…** in Settings → Security, then **Turn off encryption**. Your tasks are decrypted on your devices and stored without end-to-end encryption again, and any passcode on this device is removed.
 
 ### 17.2 Passcode on this device
 
@@ -1281,14 +1280,14 @@ Security then shows the passcode controls:
 
 **The lock screen**
 
-![The lock screen: "mythings is locked. Enter this device's passcode." with a Passcode field, Unlock, and "Forgot it? Use your password instead"](docs/guide/lock-screen.jpg)
+![The lock screen: "mythings is locked. Enter this device's passcode." with a Passcode field, Unlock, and "Forgot it? Use your encryption passphrase instead"](docs/guide/lock-screen.jpg)
 
 - Enter the passcode and choose **Unlock**.
-- A wrong passcode says so, and how many tries are left. After too many wrong tries in a row, the device forgets its key and you unlock with your password instead.
+- A wrong passcode says so, and how many tries are left. After too many wrong tries in a row, the device forgets its key and you unlock with your encryption passphrase instead.
 
   ![The lock screen after a wrong passcode, with a red message under the field](docs/guide/lock-screen-wrong.jpg)
 
-- **Forgot it?** Choose **Use your password instead**: you'll see [Unlock your data](#171-end-to-end-encryption) and can enter your account password.
+- **Forgot it?** Choose **Use your encryption passphrase instead**: you'll see [Unlock your data](#171-end-to-end-encryption) and can enter your passphrase.
 
 The passcode belongs to that device only; your other devices have their own (or none). Changes you make while signed in still sync, and changes waiting to sync are sent once you unlock.
 
@@ -1343,17 +1342,19 @@ These work without signing in:
 
 **A keyboard shortcut doesn't work.** You may be typing in a field (press Escape first), or the browser may keep that combination for itself: install the app, or use the **g** shortcuts.
 
-**The sign-up or reset link doesn't work.** It may have expired or already been used; ask for a new one. Only the newest link works.
+**The sign-in code or link doesn't work.** It may have expired, already been used, or (for a code) been tried too many times; ask for a new one. Only the newest code and link work.
 
-**I didn't get the sign-up or reset email.** Check your spam folder and that the address is right, then ask again after a short wait.
+**I didn't get the sign-in email.** Check your spam folder and that the address is right, then ask again after a short wait.
 
-**My tasks ask me to "Unlock your data".** Your account uses end-to-end encryption and this device can't read it yet. Enter your password; if you've reset your password since, use your recovery key.
+**Where's my password?** mythings no longer uses passwords: sign in with an emailed code. See [1.4](#14-if-you-had-a-password).
 
-**I forgot my passcode.** Choose **Use your password instead** on the lock screen.
+**My tasks ask me to "Unlock your data".** Your account uses end-to-end encryption and this device can't read it yet. Enter your encryption passphrase (for encryption turned on before 2.10.0, that's your password); if you've forgotten it, use your recovery key.
+
+**I forgot my passcode.** Choose **Use your encryption passphrase instead** on the lock screen.
 
 **Some items show a lock (🔒) instead of a title.** They were encrypted with a key this device doesn't have, for example from before you started over without your recovery key. They can't be read; you can delete them.
 
-**Can you recover my encrypted tasks?** No. Only your password or your recovery key can unlock them. That's what keeps them private.
+**Can you recover my encrypted tasks?** No. Only your encryption passphrase or your recovery key can unlock them. That's what keeps them private.
 
 **Where's the Deadlines list?** It isn't in the sidebar to start with: type "Deadlines" in Quick Find, or turn on **Show Deadlines** in [Settings → Sidebar](#164-sidebar). See [Deadlines](#49-deadlines).
 
