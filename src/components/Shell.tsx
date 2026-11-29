@@ -83,7 +83,13 @@ export function Shell() {
 		return () => window.removeEventListener("keydown", onKey);
 	}, [drawerOpen]);
 
+	const showButton = useRef<HTMLButtonElement>(null);
+	const hideButton = useRef<HTMLButtonElement>(null);
+	// Set by the two buttons, so focus follows the sidebar only when they moved it.
+	const moveFocus = useRef(false);
+
 	function toggle() {
+		moveFocus.current = true;
 		if (desktop) {
 			const next = !collapsed;
 			setCollapsed(next);
@@ -94,6 +100,16 @@ export function Shell() {
 			setDrawerOpen((open) => !open);
 		}
 	}
+
+	// The button just pressed goes away with the sidebar (or is covered by the
+	// drawer), so hand focus to the one that undoes it.
+	const sidebarShown = desktop ? !collapsed : drawerOpen;
+	useEffect(() => {
+		if (!moveFocus.current) return;
+		moveFocus.current = false;
+		const next = sidebarShown ? hideButton.current : showButton.current;
+		next?.focus({ preventScroll: true });
+	}, [sidebarShown]);
 
 	const { state, hasSnapshot } = useSyncStatus();
 	const offline = state === "offline";
@@ -126,11 +142,23 @@ export function Shell() {
 													inert={!desktop && !drawerOpen}
 													// On desktop the width is the user's (drag the edge); the phone drawer is fixed.
 													style={desktop ? { width: sidebar.width } : undefined}
-													className={`fixed inset-y-0 left-0 z-30 w-[min(18rem,85vw)] border-r border-[var(--border)] bg-[var(--bg-sidebar)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-transform duration-200 motion-reduce:transition-none md:relative md:z-auto md:shrink-0 md:translate-x-0 md:pt-0 md:pb-0 ${
+													className={`fixed inset-y-0 left-0 z-30 flex w-[min(18rem,85vw)] flex-col border-r border-[var(--border)] bg-[var(--bg-sidebar)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] transition-transform duration-200 motion-reduce:transition-none md:relative md:z-auto md:shrink-0 md:translate-x-0 md:pt-0 md:pb-0 ${
 														// No translate at all when open: one would trap the bottom sheets of menus opened from here inside the drawer.
 														drawerOpen ? "translate-none" : "-translate-x-full"
 													} ${collapsed ? "md:hidden" : ""}`}
 												>
+													<div className="flex min-h-11 shrink-0 items-center px-3">
+														<button
+															ref={hideButton}
+															type="button"
+															onClick={toggle}
+															aria-label="Hide sidebar"
+															title="Hide sidebar"
+															className={headerButtonClass}
+														>
+															<SidebarIcon className="size-5" />
+														</button>
+													</div>
 													<Sidebar />
 													{desktop && <SidebarResizer {...sidebar} />}
 												</aside>
@@ -138,14 +166,15 @@ export function Shell() {
 													<TabStrip />
 													<main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
 														<div className="sticky top-0 z-10 flex min-h-11 items-center gap-1 bg-[var(--bg)]/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur">
+															{/* The sidebar has its own button to hide it; this one brings it back. */}
 															<button
+																ref={showButton}
 																type="button"
 																onClick={toggle}
-																aria-label="Toggle sidebar"
-																aria-expanded={
-																	desktop ? !collapsed : drawerOpen
-																}
-																className="rounded-md p-1.5 text-[var(--fg-muted)] transition-colors duration-150 hover:bg-[var(--hover)] hover:text-[var(--fg)] pointer-coarse:p-3"
+																aria-label="Show sidebar"
+																aria-expanded={sidebarShown}
+																title="Show sidebar"
+																className={`${headerButtonClass} ${collapsed ? "" : "md:hidden"}`}
 															>
 																<SidebarIcon className="size-5" />
 															</button>
@@ -219,6 +248,9 @@ function Skeleton({ offline = false }: { offline?: boolean }) {
 	);
 }
 
+const headerButtonClass =
+	"rounded-md p-1.5 text-[var(--fg-muted)] transition-colors duration-150 hover:bg-[var(--hover)] hover:text-[var(--fg)] pointer-coarse:p-3";
+
 /** Quick Find for fingers: on a keyboard, typing anywhere opens it too. */
 function SearchButton() {
 	const { openQuickFind } = useKeyboard();
@@ -228,7 +260,7 @@ function SearchButton() {
 			onClick={openQuickFind}
 			aria-label="Search"
 			title="Search (or just start typing)"
-			className="rounded-md p-1.5 text-[var(--fg-muted)] transition-colors duration-150 hover:bg-[var(--hover)] hover:text-[var(--fg)] pointer-coarse:p-3"
+			className={headerButtonClass}
 		>
 			<SearchIcon className="size-5" />
 		</button>

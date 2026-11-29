@@ -188,11 +188,11 @@ From top to bottom:
 
 **Choosing which views show.** Inbox, Today, Logbook and Trash are always there. Upcoming, Anytime, Someday and Overdue show to start with, and Deadlines and Task Notes don't; turn any of these six on or off in [Settings → Sidebar](#164-sidebar). The choice is saved to your account, so all your devices match. A view you hide is still there: open it from [Quick Find](#12-finding-things-quick-find) by typing its name.
 
-On a computer you can drag the sidebar's right edge to make it wider or narrower (double-click the edge to reset it); the width is remembered on that device. The **sidebar button** at the top left of the main pane hides or shows the sidebar.
+On a computer you can drag the sidebar's right edge to make it wider or narrower (double-click the edge to reset it); the width is remembered on that device. The **sidebar button** at the top left of the sidebar hides it. While the sidebar is hidden, the same button sits at the left of the top bar and brings it back.
 
 ### 2.2 The main pane
 
-- **The top bar:** the sidebar button, the **search** icon, which opens [Quick Find](#12-finding-things-quick-find), the **Task Notes** icon, which opens [Task Notes](#57-task-notes) (click it again to close Task Notes and go back to where you were), and on a computer the **Full width** button (↔), which lets every list use the whole window instead of a centered column. Click it again to go back. It's off to start with, and it's the same switch as [Settings → Appearance → Full width](#161-appearance).
+- **The top bar:** the sidebar button (only while the sidebar is hidden), the **search** icon, which opens [Quick Find](#12-finding-things-quick-find), the **Task Notes** icon, which opens [Task Notes](#57-task-notes) (click it again to close Task Notes and go back to where you were), and on a computer the **Full width** button (↔), which lets every list use the whole window instead of a centered column. Click it again to go back. It's off to start with, and it's the same switch as [Settings → Appearance → Full width](#161-appearance).
 - **The title** of the list, with its icon. Titles of projects, areas, Life Buckets and tags can be edited by clicking them; long titles wrap onto more lines. Under the title of each built-in view (Inbox, Today, Upcoming and the rest) is one line saying what it holds, such as "Tasks planned for today."
 - **Header details,** for projects, areas, Life Buckets and tags: notes, the Life Bucket a project or area belongs to, a project's When and deadline, tag chips and a **⋯** menu.
 - **The filter bar:** dropdowns for **Life Bucket**, **Area**, **Project** and **Tag** that narrow the list ([filtering a list](#410-filtering-a-list)). Every built-in view except the Inbox has it; a project's, area's or Life Bucket's page offers just **Tag**.
@@ -1075,7 +1075,7 @@ mythings works just as well on a phone. Install it to your home screen for the b
 </tr>
 </table>
 
-- The sidebar is a **drawer**: open it with the button at the top left; tap outside it (or choose a list) to close.
+- The sidebar is a **drawer**: open it with the button at the top left. To close it, tap the same button at the top of the drawer, tap outside it, or choose a list.
 - The floating **+** adds a task.
 - **Tap** a row to open it.
 - **Swipe right** on a row to open When. **Swipe left** to delete it (it asks first, and offers Undo).

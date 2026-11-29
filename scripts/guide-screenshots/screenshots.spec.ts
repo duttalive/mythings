@@ -598,7 +598,7 @@ test("guide screenshots", async ({ page, browser }) => {
 		await p.goto("/today");
 		await expect(row(p, "Buy groceries")).toBeVisible();
 		await shot(p, "phone-today");
-		await p.getByRole("button", { name: "Toggle sidebar" }).click();
+		await p.getByRole("button", { name: "Show sidebar" }).click();
 		await shot(p, "phone-sidebar");
 		await p.goto("/inbox");
 		await row(p, "Read the article").click();

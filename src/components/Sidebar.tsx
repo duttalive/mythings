@@ -659,10 +659,10 @@ export function Sidebar() {
 	);
 
 	return (
-		<div className="flex h-full flex-col">
+		<div className="flex min-h-0 flex-1 flex-col">
 			<nav
 				aria-label="Lists"
-				className="flex-1 overflow-y-auto overscroll-contain p-3 pt-4"
+				className="flex-1 overflow-y-auto overscroll-contain p-3 pt-1"
 			>
 				<div className="flex flex-col gap-px">
 					<DropTarget type="inbox">

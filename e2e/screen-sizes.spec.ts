@@ -255,3 +255,40 @@ test.describe("desktop tabs", () => {
 		await expect(page).toHaveURL(/\/notes\//);
 	});
 });
+
+test.describe("desktop sidebar", () => {
+	test.use({ viewport: { width: 1280, height: 800 } });
+
+	test("the button at the top of the sidebar hides it, and the top bar brings it back", async ({
+		page,
+	}) => {
+		await signUp(page);
+		await open(page, "/today");
+		const sidebar = page.getByRole("complementary", { name: "Sidebar" });
+		const hide = sidebar.getByRole("button", { name: "Hide sidebar" });
+		const show = page.getByRole("button", { name: "Show sidebar" });
+
+		// While the sidebar is showing, its own button is the only one.
+		await expect(hide).toBeVisible();
+		await expect(show).toBeHidden();
+		const box = await hide.boundingBox();
+		const inbox = await sidebar
+			.getByRole("link", { name: "Inbox" })
+			.boundingBox();
+		expect(box && inbox && box.y + box.height <= inbox.y).toBe(true);
+
+		await hide.click();
+		await expect(sidebar).toBeHidden();
+		await expect(show).toBeFocused();
+
+		// It stays hidden after a reload, and comes back from the keyboard.
+		await page.reload();
+		await expect(show).toBeVisible();
+		await expect(sidebar).toBeHidden();
+		await show.focus();
+		await page.keyboard.press("Enter");
+		await expect(sidebar.getByRole("link", { name: "Inbox" })).toBeVisible();
+		await expect(hide).toBeFocused();
+		await expect(show).toBeHidden();
+	});
+});

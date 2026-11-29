@@ -47,7 +47,15 @@ test("mobile: drawer, swipe left to delete with undo, swipe right for When", asy
 	await expect(
 		sidebar.getByRole("link", { name: "Today" }),
 	).not.toBeInViewport();
-	await page.getByRole("button", { name: "Toggle sidebar" }).click();
+	const show = page.getByRole("button", { name: "Show sidebar" });
+	await show.click();
+	await expect(sidebar.getByRole("link", { name: "Today" })).toBeInViewport();
+	// The button at the top of the drawer closes it again.
+	await sidebar.getByRole("button", { name: "Hide sidebar" }).tap();
+	await expect(
+		sidebar.getByRole("link", { name: "Today" }),
+	).not.toBeInViewport();
+	await show.click();
 	await expect(sidebar.getByRole("link", { name: "Today" })).toBeInViewport();
 	// Tap the dimmed strip beside the drawer (the drawer covers the backdrop's middle).
 	await page
