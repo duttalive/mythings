@@ -37,3 +37,11 @@ export async function readJson<S extends z.ZodType>(
 	}
 	return result.data;
 }
+
+/** The caller's IP, or null for local development (no header, or loopback), which isn't rate limited. */
+export const clientIp = (c: {
+	req: { header: (name: string) => string | undefined };
+}) => {
+	const ip = c.req.header("cf-connecting-ip");
+	return !ip || ip === "127.0.0.1" || ip === "::1" ? null : ip;
+};

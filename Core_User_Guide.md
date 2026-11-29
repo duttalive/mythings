@@ -11,7 +11,7 @@ This guide walks through every feature and flow, end to end, with a screenshot o
 
 ## Contents
 
-1. [Getting started](#1-getting-started): [home page](#11-the-home-page) · [creating an account](#12-creating-an-account) · [signing in and out](#13-signing-in-and-out) · [if you had a password](#14-if-you-had-a-password) · [installing](#15-installing-the-app) · [updates](#16-updates) · [your first five minutes](#17-your-first-five-minutes)
+1. [Getting started](#1-getting-started): [home page](#11-the-home-page) · [creating an account](#12-creating-an-account) · [signing in and out](#13-signing-in-and-out) · [signing in with Google](#14-signing-in-with-google) · [installing](#15-installing-the-app) · [updates](#16-updates) · [your first five minutes](#17-your-first-five-minutes)
 2. [The screen at a glance](#2-the-screen-at-a-glance): [the sidebar](#21-the-sidebar) · [tabs](#23-tabs-desktop)
 3. [Core ideas](#3-core-ideas)
 4. [The lists](#4-the-lists): [Inbox](#41-inbox) · [Today](#42-today) · [Upcoming](#43-upcoming) · [Anytime](#44-anytime) · [Someday](#45-someday) · [Overdue](#46-overdue) · [Logbook](#47-logbook) · [Trash](#48-trash) · [Deadlines](#49-deadlines) · [filtering a list](#410-filtering-a-list)
@@ -58,7 +58,7 @@ What's on it:
 
 ### 1.2 Creating an account
 
-There's no password to choose: you sign up, and later sign in, with a code or link we email you.
+There's no password to choose: you sign up, and later sign in, with a code or link we email you, or with your Google account ([1.4](#14-signing-in-with-google)).
 
 **Step 1: your name and email**
 
@@ -94,9 +94,9 @@ Good to know:
 
 **Signing in**
 
-Go to `/login` (or choose **Sign in** on the home page), enter your **Email** and choose **Continue with email**. Then enter the code from the email, or open its **Sign in** link, just like when [creating an account](#12-creating-an-account).
+Go to `/login` (or choose **Sign in** on the home page). Either choose **Continue with Google** ([1.4](#14-signing-in-with-google)), or enter your **Email** and choose **Continue with email**, then enter the code from the email or open its **Sign in** link, just like when [creating an account](#12-creating-an-account).
 
-![The "Sign in to mythings" form with an Email field, "Continue with email", "Create an account" and "Sign in with a password"](docs/guide/login.jpg)
+![The "Sign in to mythings" page with a "Continue with Google" button, then an Email field, "Continue with email" and "Create an account"](docs/guide/login.jpg)
 
 Opening the link shows whose sign-in it is, with a **Sign in** button:
 
@@ -117,12 +117,17 @@ Opening the link shows whose sign-in it is, with a **Sign in** button:
 
 To sign out everywhere at once, use **Settings → Account → Sign out everywhere…**.
 
-### 1.4 If you had a password
+### 1.4 Signing in with Google
 
-Accounts made before version 2.10.0 have a password, and for now it still works: choose **Sign in with a password** under the sign-in form. Passwords are going away in a coming update, so get used to the emailed code: it always works, and there's nothing to forget.
+**Continue with Google** on the sign-in page (and on **Create your account**) signs you in with your Google account; there's nothing else to type. Google asks you to choose an account and to share your name and email address with mythings. That's all mythings gets: your name, your email and an ID for your Google account, never your Google password.
 
-- Forgot your password? Sign in with an emailed code instead. Passwords can no longer be changed or reset.
-- If you turned on [end-to-end encryption](#17-encryption-and-passcode) before 2.10.0, your **encryption passphrase** is your password. You can change it in Settings → Security.
+- **The first time**, a mythings account is made for your Google address, named after your Google profile.
+- **Already have a mythings account with that address?** If it's a Gmail address, or an address your work or school manages with Google, Google signs you in to it. Any other address: sign in with an emailed code first, then connect Google in **Settings → Account** (below). That way nobody can get into an account just by adding its email address to a Google account.
+- **Connect or disconnect Google** in **Settings → Account → Sign in with Google**. **Connect Google…** takes you to Google and back; if you signed in a while ago, you'll first [confirm it's you](#171-end-to-end-encryption) with an emailed code. The Google account can use a different address from your mythings account. **Disconnect** stops it signing you in. Signing in with an emailed code always works either way.
+- A Google account can be connected to only one mythings account.
+- With [end-to-end encryption](#17-encryption-and-passcode) on, a new device still asks for your encryption passphrase once, however you signed in.
+
+**Had a password?** mythings no longer uses passwords. Sign in with an emailed code or with Google. If you turned on end-to-end encryption before version 2.10.0, your **encryption passphrase** is your old password until you change it in Settings → Security.
 
 ### 1.5 Installing the app
 
@@ -1174,11 +1179,12 @@ Saved with your account, so the sidebar is the same on all your devices. Every v
 
 ### 16.8 Account
 
-![Account settings: Signed in as sam@example.com with Sign out, a Name field with Save, "How you sign in", and Sign out of all devices with a red "Sign out everywhere…" button](docs/guide/settings-account.jpg)
+![Account settings: Signed in as sam@example.com with Sign out, a Name field with Save, "Sign in with email", "Sign in with Google" with "Connect Google…", and Sign out of all devices with a red "Sign out everywhere…" button](docs/guide/settings-account.jpg)
 
 - **Signed in as** your email, with **Sign out**.
 - **Name:** change it and choose **Save** (greyed out until you've changed something). Leave it empty to remove your name.
-- **How you sign in:** with a code or link we email you. Accounts that have a password from before see a note that it still works for now ([1.4](#14-if-you-had-a-password)).
+- **Sign in with email:** a code or link sent to your address. Always on.
+- **Sign in with Google:** **Connect Google…** or, once connected, which Google account it is and **Disconnect** ([1.4](#14-signing-in-with-google)).
 - **Sign out of all devices:** **Sign out everywhere…** signs out every device, including this one, after you confirm.
 
 ### 16.9 About
@@ -1221,9 +1227,9 @@ Your other devices notice the change and ask for your passphrase once (see below
 
 **Confirming it's you**
 
-Turning encryption on or off, changing the passphrase and making a new recovery key need a recent sign-in. If you signed in a while ago, Security first shows **Confirm it's you**: choose **Email me a code**, enter the code, choose **Confirm**, and the change goes ahead.
+Turning encryption on or off, changing the passphrase, making a new recovery key and connecting Google need a recent sign-in. If you signed in a while ago, Settings first shows **Confirm it's you**: choose **Email me a code**, enter the code, choose **Confirm**, and the change goes ahead.
 
-![Confirm it's you: a note that a code will be emailed to sam@example.com, with "Email me a code" and Cancel](docs/guide/confirm-its-you.jpg)
+![Confirm it's you: a note that a code will be emailed to sam@example.com before making the change, with "Email me a code" and Cancel](docs/guide/confirm-its-you.jpg)
 
 **Using encrypted tasks**
 
@@ -1346,9 +1352,11 @@ These work without signing in:
 
 **The sign-in code or link doesn't work.** It may have expired, already been used, or (for a code) been tried too many times; ask for a new one. Only the newest code and link work.
 
+**Google says there's already a mythings account with my email.** Sign in with an emailed code, then choose **Connect Google…** in Settings → Account. See [1.4](#14-signing-in-with-google).
+
 **I didn't get the sign-in email.** Check your spam folder and that the address is right, then ask again after a short wait.
 
-**Where's my password?** mythings no longer uses passwords: sign in with an emailed code. See [1.4](#14-if-you-had-a-password).
+**Where's my password?** mythings no longer uses passwords: sign in with an emailed code or with Google. See [1.4](#14-signing-in-with-google).
 
 **My tasks ask me to "Unlock your data".** Your account uses end-to-end encryption and this device can't read it yet. Enter your encryption passphrase (for encryption turned on before 2.10.0, that's your password); if you've forgotten it, use your recovery key.
 

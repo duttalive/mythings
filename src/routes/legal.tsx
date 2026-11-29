@@ -144,11 +144,16 @@ export function PrivacyPage() {
 			<ul>
 				<li>
 					<strong>Your account:</strong> your email address, your name (if you
-					give one), for accounts made before email sign-in a one-way hash of a
-					key your device derived from your password (we never received the
-					password itself), your time zone, your app settings (such as theme,
-					layout and which parts of the sidebar are hidden), and when you signed
-					up.
+					give one), your time zone, your app settings (such as theme, layout
+					and which parts of the sidebar are hidden), and when you signed up. We
+					don't keep passwords: you sign in with an emailed code or with Google.
+				</li>
+				<li>
+					<strong>If you sign in with Google:</strong> the ID Google gives your
+					Google account for mythings, and that account's email address, so we
+					can recognise you next time and show which Google account is
+					connected. We don't receive your Google password or anything else from
+					your Google account.
 				</li>
 				<li>
 					<strong>Your tasks:</strong> everything you put into mythings (tasks,
@@ -240,6 +245,12 @@ export function PrivacyPage() {
 
 			<h2>Who else handles it</h2>
 			<ul>
+				<li>
+					<strong>Google</strong>, if you choose Continue with Google: Google
+					signs you in and shares your name, email address and an account ID
+					with us, under Google's own privacy policy. If you don't use it,
+					Google isn't involved in signing you in.
+				</li>
 				<li>
 					<strong>Cloudflare</strong> hosts the app, its database and storage,
 					sends our emails (Cloudflare Email Sending), and keeps short-lived
@@ -359,9 +370,10 @@ export function TermsPage() {
 					the minimum age for online services where you live.
 				</li>
 				<li>
-					Keep your email account safe, since signing in goes through it; you're
-					responsible for what happens under your account. Tell us if you think
-					someone else has access to it.
+					Keep your email account (and your Google account, if you sign in with
+					it) safe, since signing in goes through it; you're responsible for
+					what happens under your account. Tell us if you think someone else has
+					access to it.
 				</li>
 				<li>
 					If you turn on end-to-end encryption, keep your recovery key safe. We

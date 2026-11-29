@@ -1,12 +1,14 @@
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { auth, clientIp } from "./auth";
+import { devOidc } from "./dev-oidc";
 import { emailSignIn } from "./email-signin";
 import { ApiError } from "./http";
 import { keys } from "./keys";
 import { devMail } from "./mail";
 import { me } from "./me";
 import { notifications } from "./notifications";
+import { oauth } from "./oauth";
 import { sync } from "./sync";
 import { transfer } from "./transfer";
 import type { AppEnv } from "./types";
@@ -58,6 +60,7 @@ app.get("/health", async (c) => {
 });
 
 app.route("/auth/email", emailSignIn);
+app.route("/auth", oauth);
 app.route("/auth", auth);
 app.route("/me", me);
 app.route("/keys", keys);
@@ -71,6 +74,9 @@ const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 // Needs DEV_MAILBOX=true *and* a request to a loopback host with no real
 // client IP, which never happens on Cloudflare's network, so a mistaken
 // variable in production can't expose sign-in codes or links.
+// Local development and tests only: a stand-in for Google (worker/dev-oidc.ts).
+app.route("/dev/oidc", devOidc);
+
 app.get("/dev/mail", (c) => {
 	const mailbox = devMail(c.env);
 	const local =

@@ -1,4 +1,4 @@
-// "Confirm it's you": changing encryption keys needs a recent sign-in. If it
+// "Confirm it's you": changing encryption keys or connecting Google needs a recent sign-in. If it
 // has been a while, we email a code to the account's address; entering it
 // signs in again on this device, and the change goes ahead.
 
@@ -125,7 +125,7 @@ export function ConfirmByEmail({
 					<>
 						For your security, we'll email a code to{" "}
 						<strong className="text-[var(--fg)]">{user.email}</strong> before
-						changing encryption.
+						making this change.
 					</>
 				)}
 			</p>

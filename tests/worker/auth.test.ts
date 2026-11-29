@@ -1,14 +1,7 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { sha256Hex } from "../../worker/crypto";
-import {
-	api,
-	emailCode,
-	PASSWORD,
-	sessionCookie,
-	signup,
-	uniqueEmail,
-} from "./helpers";
+import { api, emailCode, sessionCookie, signup, uniqueEmail } from "./helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -48,7 +41,6 @@ describe("signup", () => {
 				tz: "Australia/Sydney",
 				settings: {},
 				encrypted: false,
-				hasPassword: false,
 			},
 		});
 
@@ -96,75 +88,6 @@ describe("signup", () => {
 		});
 		expect(res.status).toBe(400);
 		expect(await res.json()).toEqual({ error: "invalid_json" });
-	});
-});
-
-describe("login", () => {
-	it("starts a new session with the right password", async () => {
-		const { email, cookie: first } = await signup();
-		const res = await api("/auth/login", {
-			method: "POST",
-			body: { email: email.toUpperCase(), password: PASSWORD },
-		});
-		expect(res.status).toBe(200);
-		expect(await res.json()).toMatchObject({ email });
-		const second = sessionCookie(res);
-		expect(second).not.toBe(first);
-		expect((await api("/me", { cookie: second })).status).toBe(200);
-	});
-
-	it("gives the same error for a wrong password and an unknown email", async () => {
-		const { email } = await signup();
-		const wrong = await api("/auth/login", {
-			method: "POST",
-			body: { email, password: "wrong password" },
-		});
-		const unknown = await api("/auth/login", {
-			method: "POST",
-			body: { email: uniqueEmail(), password: PASSWORD },
-		});
-		for (const res of [wrong, unknown]) {
-			expect(res.status).toBe(401);
-			expect(await res.json()).toEqual({ error: "invalid_credentials" });
-			expect(res.headers.get("set-cookie")).toBeNull();
-		}
-	});
-
-	it("rate-limits repeated attempts for the same IP and email", async () => {
-		const { email } = await signup();
-		const attempt = () =>
-			api("/auth/login", {
-				method: "POST",
-				body: { email, password: "wrong password" },
-				headers: { "cf-connecting-ip": "203.0.113.7" },
-			});
-		for (let i = 0; i < 5; i++) expect((await attempt()).status).toBe(401);
-		const blocked = await attempt();
-		expect(blocked.status).toBe(429);
-		expect(await blocked.json()).toEqual({ error: "too_many_attempts" });
-	});
-
-	it("rate-limits one IP trying passwords across many emails", async () => {
-		const attempt = () =>
-			api("/auth/login", {
-				method: "POST",
-				body: { email: uniqueEmail(), password: "wrong password" },
-				headers: { "cf-connecting-ip": "203.0.113.8" },
-			});
-		for (let i = 0; i < 5; i++) expect((await attempt()).status).toBe(401);
-		expect((await attempt()).status).toBe(429);
-	});
-
-	it("rate-limits one email tried from many IPs", async () => {
-		const { email } = await signup();
-		// api() sends each request from a different IP.
-		const attempt = () =>
-			api("/auth/login", {
-				method: "POST",
-				body: { email, password: "wrong password" },
-			});
-		for (let i = 0; i < 5; i++) expect((await attempt()).status).toBe(401);
-		expect((await attempt()).status).toBe(429);
 	});
 });
 
@@ -321,55 +244,8 @@ describe("auth config", () => {
 		expect(await (await api("/auth/config")).json()).toEqual({
 			mode: "password",
 			signupsOpen: true,
+			providers: ["google"],
 		});
-	});
-});
-
-describe("failed sign-in lock", () => {
-	const login = (email: string, password: string) =>
-		api("/auth/login", { method: "POST", body: { email, password } });
-	// The per-address rate limit allows 5 tries a minute, so start at 9 failures.
-	const nineFailures = (email: string) =>
-		env.DB.prepare("INSERT INTO login_failures (email, failures) VALUES (?, 9)")
-			.bind(email)
-			.run();
-
-	it("locks an email for 15 minutes on the 10th failure in a row, known or not", async () => {
-		const { email } = await signup();
-		for (const address of [email, uniqueEmail()]) {
-			await nineFailures(address);
-			expect((await login(address, "wrong password")).status).toBe(401);
-			const locked = await login(address, PASSWORD);
-			expect(locked.status).toBe(429);
-			expect(await locked.json()).toEqual({ error: "login_locked" });
-		}
-		const row = await env.DB.prepare(
-			"SELECT locked_until FROM login_failures WHERE email = ?",
-		)
-			.bind(email)
-			.first<{ locked_until: number }>();
-		expect(row?.locked_until).toBeGreaterThan(Date.now() + 14 * 60 * 1000);
-		expect(row?.locked_until).toBeLessThanOrEqual(Date.now() + 15 * 60 * 1000);
-
-		await env.DB.prepare(
-			"UPDATE login_failures SET locked_until = ? WHERE email = ?",
-		)
-			.bind(Date.now() - 1, email)
-			.run();
-		expect((await login(email, PASSWORD)).status).toBe(200);
-	});
-
-	it("counts failures and starts over after a successful sign-in", async () => {
-		const { email } = await signup();
-		await login(email, "wrong password");
-		await login(email, "wrong password");
-		const failures = () =>
-			env.DB.prepare("SELECT failures FROM login_failures WHERE email = ?")
-				.bind(email)
-				.first<{ failures: number }>();
-		expect((await failures())?.failures).toBe(2);
-		expect((await login(email, PASSWORD)).status).toBe(200);
-		expect(await failures()).toBeNull();
 	});
 });
 

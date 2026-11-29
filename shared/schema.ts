@@ -11,11 +11,6 @@ export const emailSchema = z
 	.toLowerCase()
 	.pipe(z.email().max(254));
 
-export const passwordSchema = z
-	.string()
-	.min(8, "Use at least 8 characters")
-	.max(1024, "Use at most 1024 characters");
-
 export const timeZoneSchema = z.string().refine(
 	(tz) => {
 		try {
@@ -27,22 +22,6 @@ export const timeZoneSchema = z.string().refine(
 	},
 	{ message: "Unknown time zone" },
 );
-
-/**
- * Since 2.0.0 the app sends a key derived from the password on the device
- * (shared/crypto/password.ts) in `password`, never the password itself. An
- * account last signed in to before that still has a hash of the real
- * password, so for a while a device that hasn't seen the account upgraded
- * also sends it as `legacyPassword`; the server checks it once, stores the
- * hash of the new key instead, and keeps nothing else.
- */
-const legacyPasswordSchema = z.string().min(1).max(1024).optional();
-
-export const credentialsSchema = z.object({
-	email: emailSchema,
-	password: passwordSchema,
-	legacyPassword: legacyPasswordSchema,
-});
 
 /** A person's name as they'd like to be addressed. Empty means not set. */
 export const nameSchema = z
@@ -173,11 +152,6 @@ export type Me = {
 	settings: Settings;
 	/** To-do text is end-to-end encrypted (SPEC §8.5). */
 	encrypted: boolean;
-	/**
-	 * The account can sign in with a password (made before email sign-in).
-	 * Missing in profiles cached before 2.10.0, which all had one.
-	 */
-	hasPassword?: boolean;
 };
 
 export type ApiErrorBody = {

@@ -84,8 +84,8 @@ describe("AUTH_MODE=access", () => {
 		}
 	});
 
-	it("disables password signup and login", async () => {
-		for (const path of ["/api/auth/email/start", "/api/auth/login"]) {
+	it("disables email sign-in", async () => {
+		for (const path of ["/api/auth/email/start"]) {
 			const res = await app.request(
 				path,
 				{

@@ -9,9 +9,7 @@ import {
 	emailLinkToken,
 	emailSignup,
 	mailTo,
-	PASSWORD,
 	sessionCookie,
-	signup,
 	skipEmailCooldown,
 	startEmail,
 	uniqueEmail,
@@ -176,23 +174,6 @@ describe("email sign-in", () => {
 		expect(res.status).toBe(200);
 		expect((await api("/me", { cookie })).status).toBe(401);
 		expect((await api("/me", { cookie: sessionCookie(res) })).status).toBe(200);
-	});
-
-	it("makes accounts with no password, which password sign-in can't open", async () => {
-		const { email } = await emailSignup();
-		for (const password of ["!", PASSWORD]) {
-			const res = await api("/auth/login", {
-				method: "POST",
-				body: { email, password: password.padEnd(8, "x") },
-			});
-			expect(res.status).toBe(401);
-		}
-		const { email: withPassword } = await signup();
-		const login = await api("/auth/login", {
-			method: "POST",
-			body: { email: withPassword, password: PASSWORD },
-		});
-		expect(((await login.json()) as Me).hasPassword).toBe(true);
 	});
 
 	it("tells an unknown address there's no account while sign-ups are closed", async () => {

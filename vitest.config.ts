@@ -18,6 +18,9 @@ export default defineConfig({
 								DEV_MAILBOX: "true",
 								// Production keeps sign-ups closed; most tests need them open.
 								SIGNUPS_OPEN: "true",
+								// "Continue with Google" against the local stand-in (worker/dev-oidc.ts).
+								GOOGLE_CLIENT_ID: "fake",
+								GOOGLE_CLIENT_SECRET: "fake",
 								// A key pair used only by tests.
 								VAPID_PUBLIC_KEY:
 									"BDb8sP4xNYW2JOC9d70M_OBhMjyZz-GZXtOyH4mTR3mkUoVm_6CYaHInnuaWi2kAX1GH8YqwI1np6nsCx9TmZK8",

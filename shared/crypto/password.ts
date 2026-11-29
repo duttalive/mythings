@@ -1,11 +1,9 @@
-// Keys derived on the device from a password or an encryption passphrase
-// (SPEC §8.5).
+// Keys derived on the device from an encryption passphrase (SPEC §8.5).
 //
-// Accounts from before 2.10.0 have a password. The
-// server is sent `authKey` in place of the password and stores a hash of it
-// as before; `encKey` never leaves the device and unlocks the data key. The
-// salt comes from the email, so no request is needed before signing in (and
-// none could reveal whether an account exists).
+// `deriveAccountKeys` is how passwords were turned into keys before 2.11.0:
+// `authKey` signed in, `encKey` sealed the data key. Passwords are gone, but
+// encryption turned on before 2.10.0 (version 1 keys) is still sealed with
+// that `encKey`, so its passphrase is the old password, salted with the email.
 
 import { fromBase64, toBase64 } from "./envelope";
 

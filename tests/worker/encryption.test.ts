@@ -6,23 +6,16 @@ import {
 	generateDataKey,
 	toBase64,
 } from "../../shared/crypto/envelope";
-import { deriveAccountKeys } from "../../shared/crypto/password";
 import type { Me, PushResult } from "../../shared/schema";
-import { hashPassword, sha256Hex } from "../../worker/crypto";
+import { sha256Hex } from "../../worker/crypto";
 import {
 	api,
 	emailSignIn,
 	emailSignup,
-	PASSWORD,
 	sessionCookie,
 	signup,
 	skipEmailCooldown,
-	uniqueEmail,
 } from "./helpers";
-
-// Fewer iterations: the derivation itself isn't what's tested here.
-const keysFor = (email: string, password = PASSWORD) =>
-	deriveAccountKeys(email, password, 1000);
 
 const wrapped = () => toBase64(crypto.getRandomValues(new Uint8Array(60)));
 
@@ -46,54 +39,6 @@ async function push(cookie: string, ...ops: unknown[]): Promise<PushResult> {
 	expect(res.status).toBe(200);
 	return res.json();
 }
-
-describe("password keys", () => {
-	it("upgrade an account that still has a hash of the password itself", async () => {
-		const { email } = await signup();
-		// As if the account was last used before 2.0.0.
-		await env.DB.prepare("UPDATE users SET password_hash = ? WHERE email = ?")
-			.bind(await hashPassword("old password 1"), email)
-			.run();
-		const keys = await keysFor(email, "old password 1");
-
-		const without = await api("/auth/login", {
-			method: "POST",
-			body: { email, password: keys.authKey },
-		});
-		expect(without.status).toBe(401);
-
-		const upgraded = await api("/auth/login", {
-			method: "POST",
-			body: { email, password: keys.authKey, legacyPassword: "old password 1" },
-		});
-		expect(upgraded.status).toBe(200);
-
-		// From now on the key alone works, and the password itself no longer does.
-		const after = await api("/auth/login", {
-			method: "POST",
-			body: { email, password: keys.authKey },
-		});
-		expect(after.status).toBe(200);
-		const old = await api("/auth/login", {
-			method: "POST",
-			body: { email, password: "old password 1" },
-		});
-		expect(old.status).toBe(401);
-	});
-
-	it("answer an unknown email the same way", async () => {
-		const res = await api("/auth/login", {
-			method: "POST",
-			body: {
-				email: uniqueEmail(),
-				password: "x".repeat(44),
-				legacyPassword: "anything",
-			},
-		});
-		expect(res.status).toBe(401);
-		expect(await res.json()).toEqual({ error: "invalid_credentials" });
-	});
-});
 
 /** Makes the session as old as one from 11 minutes ago, no longer a recent sign-in. */
 async function ageSession(cookie: string) {
@@ -161,7 +106,6 @@ describe("encryption keys", () => {
 		});
 		const me = (await (await api("/me", { cookie })).json()) as Me;
 		expect(me.encrypted).toBe(true);
-		expect(me.hasPassword).toBe(false);
 	});
 
 	it("keep version 1 keys (sealed with the password) as they are", async () => {
@@ -240,17 +184,5 @@ describe("encryption keys", () => {
 		expect(off.status).toBe(403);
 		const me = (await (await api("/me", { cookie })).json()) as Me;
 		expect(me.encrypted).toBe(true);
-	});
-
-	it("sign in with the derived key on an account with a password", async () => {
-		const email = uniqueEmail();
-		const keys = await keysFor(email);
-		await signup(email, keys.authKey);
-		const login = await api("/auth/login", {
-			method: "POST",
-			body: { email, password: keys.authKey },
-		});
-		expect(login.status).toBe(200);
-		expect(sessionCookie(login)).toBeTruthy();
 	});
 });

@@ -38,14 +38,9 @@
 			"name": "SIGNUP_LIMITER",
 			"namespace_id": "1002",
 			"simple": { "limit": 5, "period": 60 }
-		},
-		{
-			"name": "RESET_LIMITER",
-			"namespace_id": "1003",
-			"simple": { "limit": 3, "period": 60 }
 		}
 	],
-	// Password reset emails (Cloudflare Email Sending; dynocoder.com is onboarded).
+	// Sign-in emails (Cloudflare Email Sending; dynocoder.com is onboarded).
 	"send_email": [{ "name": "EMAIL" }],
 	"vars": {
 		// Links in emails and the CSRF check use this. .dev.vars overrides it locally.
@@ -60,6 +55,10 @@
 		// Contact for push services (mailto: or https:). Keys are secrets:
 		// VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (see scripts/vapid-keys.mjs).
 		"VAPID_SUBJECT": "mailto:dutta@dynocoder.com",
+		// "Continue with Google": the OAuth web client's ID (the secret is
+		// GOOGLE_CLIENT_SECRET). Empty hides the button. Locally, "fake" uses a
+		// stand-in Google for testing (worker/dev-oidc.ts).
+		"GOOGLE_CLIENT_ID": "534890215919-nn2ac05l75ipmk1l5ruk2ht018n637vl.apps.googleusercontent.com",
 		// Sender of account emails.
 		"MAIL_FROM": "dutta@dynocoder.com",
 		// "true" only in local development (.dev.vars): keep emails in memory, shown at /api/dev/mail.

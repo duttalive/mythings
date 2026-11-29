@@ -1,10 +1,8 @@
 import { env } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { expect } from "vitest";
-import { hashPassword } from "../../worker/crypto";
 
 export const ORIGIN = "https://example.com";
-export const PASSWORD = "correct horse battery";
 
 type Options = {
 	method?: string;
@@ -25,6 +23,8 @@ export function api(
 ) {
 	return exports.default.fetch(`${ORIGIN}/api${path}`, {
 		method,
+		// Sign-in with Google answers with redirects; tests look at them.
+		redirect: "manual",
 		headers: {
 			origin: ORIGIN,
 			"cf-connecting-ip": nextIp(),
@@ -109,28 +109,12 @@ export async function emailSignIn(email: string, cookie?: string) {
 	});
 }
 
-/**
- * Makes an account by email and, like accounts from before 2.10.0, gives it
- * a password (`password` stands in for the key the app derives from it).
- */
-export async function signup(
-	email = uniqueEmail(),
-	password = PASSWORD,
-	name = "Test User",
-) {
-	const challengeId = await startEmail(email, { name });
-	const res = await api("/auth/email/verify", {
-		method: "POST",
-		body: { challengeId, code: await emailCode(email) },
-	});
-	expect(res.status).toBe(201);
-	await env.DB.prepare("UPDATE users SET password_hash = ? WHERE email = ?")
-		.bind(await hashPassword(password), email)
-		.run();
-	return { res, email, password, cookie: sessionCookie(res) };
+/** Makes an account by email (every account since 2.11.0 is made this way or with Google). */
+export async function signup(email = uniqueEmail(), name = "Test User") {
+	return emailSignup(email, name);
 }
 
-/** Makes an account by email, with no password (as every account since 2.10.0). */
+/** Makes an account by email. */
 export async function emailSignup(email = uniqueEmail(), name = "Test User") {
 	const challengeId = await startEmail(email, { name });
 	const res = await api("/auth/email/verify", {

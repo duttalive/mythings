@@ -67,16 +67,17 @@ Variables are set in `wrangler.jsonc` under `vars`. `.dev.vars` overrides them l
 | Variable                           | Purpose                                                                                                   |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `APP_ORIGIN`                       | The app's public origin. Used in email links and to reject cross-site requests.                           |
-| `AUTH_MODE`                        | `password` (built-in email and password accounts) or `access` (the app sits behind Cloudflare Access).    |
+| `AUTH_MODE`                        | `password` (built-in accounts: emailed codes and Google) or `access` (behind Cloudflare Access).          |
+| `GOOGLE_CLIENT_ID`                 | Optional: an OAuth web client ID for "Continue with Google". Empty hides the button.                     |
 | `SIGNUPS_OPEN`                     | `"true"` to allow new accounts (the hosted instance is open). Set `"false"` for a private instance.       |
 | `MAIL_FROM`                        | Sender address for sign-in emails: codes and links (Cloudflare Email Sending).                            |
 | `VAPID_SUBJECT`                    | A `mailto:` or `https:` contact for push services.                                                        |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Required in `access` mode, e.g. `myteam.cloudflareaccess.com` and the Access application's AUD tag.       |
 | `DEV_MAILBOX`                      | `"true"` only in local development: emails are kept in memory and shown at `/api/dev/mail`.               |
 
-Secrets (set with `wrangler secret put`): `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. Without them the app works, but reminders don't notify.
+Secrets (set with `wrangler secret put`): `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` (without them the app works, but reminders don't notify), and `GOOGLE_CLIENT_SECRET` if you set `GOOGLE_CLIENT_ID`.
 
-Sign-in emails, code checks and password sign-in are rate-limited per IP and per email address (the `*_LIMITER` bindings in `wrangler.jsonc`).
+Sign-in emails and code checks are rate-limited per IP and per email address (the `*_LIMITER` bindings in `wrangler.jsonc`).
 
 ## Deploy your own
 
@@ -92,6 +93,7 @@ mythings runs on a single Cloudflare Worker with static assets, D1, Durable Obje
 5. In `public/_headers`, change `wss://mythings.dynocoder.com` in `connect-src` to your own origin, so the realtime connection is allowed.
 6. Onboard your sending domain in the Cloudflare dashboard (Email Service → Email Sending). Sign-up needs it to send the confirmation link. If you'd rather not send email, use `AUTH_MODE: "access"` behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/).
 6. Generate VAPID keys with `corepack pnpm vapid`, then store each one with `corepack pnpm exec wrangler secret put VAPID_PUBLIC_KEY` (and `VAPID_PRIVATE_KEY`).
+7. Optional, for "Continue with Google": in Google Cloud, set up the Google Auth Platform (branding with your home page, privacy and terms links; audience External, published) and create a Web application OAuth client with the redirect URI `https://<your domain>/api/auth/oauth/google/callback` (and `http://localhost:5173/api/auth/oauth/google/callback` for development). Put its ID in `GOOGLE_CLIENT_ID` and store the secret with `corepack pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET`. Leave `GOOGLE_CLIENT_ID` empty to hide the button.
 7. Deploy with `corepack pnpm run deploy`. This builds the app, applies D1 migrations and deploys the Worker.
 8. Create your account, then set `SIGNUPS_OPEN` back to `"false"` and deploy again if the instance is just for you.
 

@@ -1,16 +1,19 @@
 import { ulid } from "ulid";
 import { describe, expect, it } from "vitest";
 import type { ExportFile } from "../../shared/transfer";
-import { api, PASSWORD, sessionCookie, signup } from "./helpers";
-
-async function login(email: string, password: string) {
-	return api("/auth/login", { method: "POST", body: { email, password } });
-}
+import {
+	api,
+	emailSignIn,
+	sessionCookie,
+	signup,
+	skipEmailCooldown,
+} from "./helpers";
 
 describe("sign out of all devices", () => {
 	it("ends every session", async () => {
 		const { cookie, email } = await signup();
-		const other = sessionCookie(await login(email, PASSWORD));
+		await skipEmailCooldown(email);
+		const other = sessionCookie(await emailSignIn(email));
 		const res = await api("/auth/logout-all", { method: "POST", cookie });
 		expect(res.status).toBe(200);
 		expect(res.headers.get("set-cookie")).toMatch(/mt_session=;/);

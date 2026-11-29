@@ -1,6 +1,5 @@
 // Limits kept in D1 because they outlast the Rate Limiting binding's
-// one-minute window: how often an address gets account emails, and the lock
-// after repeated failed sign-ins (SPEC §8).
+// one-minute window: how often an address gets sign-in emails (SPEC §8).
 
 import { ApiError } from "./http";
 import type { AppEnv } from "./types";
@@ -14,10 +13,6 @@ const DAY_MS = 24 * 60 * MINUTE_MS;
 export const EMAIL_COOLDOWN_MS = MINUTE_MS;
 /** Emails of one kind to one address per 24 hours. */
 export const EMAILS_PER_DAY = 5;
-
-/** Failed sign-ins in a row before an email's password sign-in is locked. */
-export const LOGIN_FAILURES_BEFORE_LOCK = 10;
-export const LOGIN_LOCK_MS = 15 * MINUTE_MS;
 
 /**
  * Counts an email of `kind` to `email`, or rejects with 429 if one went out
@@ -60,38 +55,5 @@ export async function countEmail(
 		row && row.last_sent_at > now - EMAIL_COOLDOWN_MS
 			? "too_many_attempts"
 			: "too_many_emails",
-	);
-}
-
-/** Rejects with 429 `login_locked` while the email's password sign-in is locked. */
-export async function checkLoginLock(env: Env, email: string): Promise<void> {
-	const row = await env.DB.prepare(
-		"SELECT locked_until FROM login_failures WHERE email = ?",
-	)
-		.bind(email)
-		.first<{ locked_until: number }>();
-	if (row && row.locked_until > Date.now())
-		throw new ApiError(429, "login_locked");
-}
-
-/** Counts a failed sign-in; the tenth in a row locks the email for 15 minutes. */
-export async function recordLoginFailure(
-	env: Env,
-	email: string,
-): Promise<void> {
-	await env.DB.prepare(
-		`INSERT INTO login_failures (email, failures, locked_until) VALUES (?1, 1, 0)
-		 ON CONFLICT(email) DO UPDATE SET
-		   failures = CASE WHEN failures + 1 >= ?2 THEN 0 ELSE failures + 1 END,
-		   locked_until = CASE WHEN failures + 1 >= ?2 THEN ?3 ELSE locked_until END`,
-	)
-		.bind(email, LOGIN_FAILURES_BEFORE_LOCK, Date.now() + LOGIN_LOCK_MS)
-		.run();
-}
-
-/** A successful sign-in or a password reset starts the count over. */
-export function clearLoginFailures(env: Env, email: string) {
-	return env.DB.prepare("DELETE FROM login_failures WHERE email = ?").bind(
-		email,
 	);
 }

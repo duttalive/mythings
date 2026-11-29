@@ -1,20 +1,16 @@
 // Account-level encryption flows (SPEC §8.5): the encryption passphrase,
-// turning encryption on and off, unlocking a device, the recovery key, and
-// password keys for accounts that still sign in with a password.
+// turning encryption on and off, unlocking a device, the recovery key.
 
 import {
 	generateDataKey,
-	toBase64,
 	unwrapKey,
 	wrapKey,
 } from "../../shared/crypto/envelope";
 import {
-	type AccountKeys,
 	deriveAccountKeys,
 	derivePassphraseKey,
 	MIN_PASSPHRASE_LENGTH,
 	newPassphraseSalt,
-	normalizeEmail,
 } from "../../shared/crypto/password";
 import type { KeyBundle, Me } from "../../shared/schema";
 import { api } from "../api";
@@ -30,86 +26,6 @@ import { getCryptoState, setEncrypted, setKey } from "./session";
 /** Seals under the passphrase (once the password, hence the name). */
 const PASSWORD_AAD = "dk.password";
 const RECOVERY_AAD = "dk.recovery";
-
-// ---------------------------------------------------------------------------
-// Password keys
-
-/**
- * Until this date, a device that hasn't seen an account upgraded also sends
- * the password itself when signing in, so accounts last used before 2.0.0
- * can upgrade (shared/schema.ts `credentialsSchema`). After it, they sign
- * in by email.
- */
-const LEGACY_SIGN_IN_UNTIL = Date.UTC(2027, 5, 1);
-const UPGRADED_KEY = "mythings:upgraded";
-
-async function emailTag(email: string): Promise<string> {
-	const digest = await crypto.subtle.digest(
-		"SHA-256",
-		new TextEncoder().encode(`mythings:${normalizeEmail(email)}`),
-	);
-	return toBase64(new Uint8Array(digest)).slice(0, 16);
-}
-
-function upgradedTags(): string[] {
-	try {
-		return JSON.parse(localStorage.getItem(UPGRADED_KEY) ?? "[]") as string[];
-	} catch {
-		return [];
-	}
-}
-
-/** The account is known to use password keys: stop sending the password itself. */
-export async function markUpgraded(email: string): Promise<void> {
-	const tag = await emailTag(email);
-	const tags = upgradedTags();
-	if (tags.includes(tag)) return;
-	try {
-		localStorage.setItem(UPGRADED_KEY, JSON.stringify([...tags, tag]));
-	} catch {}
-}
-
-/** Whether to also send the password for an account that may not be upgraded yet. */
-export async function needsLegacy(email: string): Promise<boolean> {
-	if (Date.now() >= LEGACY_SIGN_IN_UNTIL) return false;
-	return !upgradedTags().includes(await emailTag(email));
-}
-
-/** Keys from the password just typed, kept in memory to unlock encryption after signing in. */
-let typed: (AccountKeys & { email: string }) | null = null;
-
-/** Derives the keys for a password typed now, and remembers them for unlocking. */
-async function passwordKeys(
-	email: string,
-	password: string,
-): Promise<AccountKeys> {
-	const keys = await deriveAccountKeys(email, password);
-	typed = { ...keys, email: normalizeEmail(email) };
-	return keys;
-}
-
-/** The keys from the password typed to sign in, once (they're dropped after). */
-export function takeTypedKeys(email: string): AccountKeys | null {
-	const keys = typed && typed.email === normalizeEmail(email) ? typed : null;
-	typed = null;
-	return keys;
-}
-
-/** Signs in, sending the password itself only for an account that may need upgrading. */
-export async function signIn(email: string, password: string): Promise<Me> {
-	const keys = await passwordKeys(email, password);
-	const legacy = await needsLegacy(email);
-	const user = await api<Me>("/auth/login", {
-		method: "POST",
-		body: {
-			email,
-			password: keys.authKey,
-			...(legacy && { legacyPassword: password }),
-		},
-	});
-	await markUpgraded(email);
-	return user;
-}
 
 // ---------------------------------------------------------------------------
 // Recovery key: 20 random bytes as 32 letters and digits, in groups of four.
@@ -300,25 +216,6 @@ export async function disableEncryption(): Promise<Me> {
 	const updated = await api<Me>("/keys/disable", { method: "POST" });
 	setEncrypted(false);
 	return updated;
-}
-
-/**
- * Right after signing in with a password: an account whose passphrase is
- * still its password (version 1 keys) opens without asking again.
- */
-export async function unlockWithKeys(
-	userId: string,
-	encKey: CryptoKey,
-): Promise<boolean> {
-	const keys = await fetchBundle();
-	if (keys.version !== 1) return false;
-	try {
-		const raw = await unwrapKey(keys.wrappedByPassword, encKey, PASSWORD_AAD);
-		await keepOnDevice(userId, raw);
-		return true;
-	} catch {
-		return false;
-	}
 }
 
 /** Unlocks this device with the encryption passphrase. */

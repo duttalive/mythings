@@ -27,8 +27,6 @@ import {
 	isRecoveryKey,
 	newRecoveryKey,
 	PassphraseTooShort,
-	takeTypedKeys,
-	unlockWithKeys,
 	unlockWithPassphrase,
 	unlockWithRecovery,
 	WrongPassphrase,
@@ -36,7 +34,6 @@ import {
 } from "../crypto/account";
 import { openWithPasscode, usableKey } from "../crypto/deviceKeys";
 import {
-	getCryptoState,
 	lockNow,
 	setEncrypted,
 	setKey,
@@ -56,23 +53,18 @@ export function SecurityGate({ children }: { children: ReactNode }) {
 	const crypto = useCryptoState();
 	const [checked, setChecked] = useState(false);
 
-	// Load this device's key; right after signing in with a password, that
-	// password opens an account whose passphrase is still its password.
+	// Load this device's key.
 	useEffect(() => {
 		let cancelled = false;
 		setChecked(false);
 		void (async () => {
 			await startCrypto(user.id, user.encrypted);
-			const typed = takeTypedKeys(user.email);
-			const state = getCryptoState();
-			if (user.encrypted && typed && !state.key && !state.passcode)
-				await unlockWithKeys(user.id, typed.encKey).catch(() => false);
 			if (!cancelled) setChecked(true);
 		})();
 		return () => {
 			cancelled = true;
 		};
-	}, [user.id, user.email, user.encrypted]);
+	}, [user.id, user.encrypted]);
 
 	useEffect(() => setEncrypted(user.encrypted), [user.encrypted]);
 

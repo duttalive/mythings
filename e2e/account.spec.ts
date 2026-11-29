@@ -1,9 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import {
 	emailCode,
 	emailLink,
 	expectReady,
 	open,
+	signIn,
 	signInWithCode,
 	signUp,
 	uniqueEmail,
@@ -112,9 +113,7 @@ test("sign-up asks for a name and email, then a code; no password", async ({
 	await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
 		"Ada Lovelace",
 	);
-	await expect(
-		page.getByText("There's no password to remember."),
-	).toBeVisible();
+	await expect(page.getByText("Sign in with email")).toBeVisible();
 });
 
 test("signing in with a new email creates the account and asks for a name", async ({
@@ -189,30 +188,62 @@ test("signing out asks first", async ({ page }) => {
 	).toBeVisible();
 });
 
-test("accounts with a password can still use it, and it can be shown while typing", async ({
+/** On the stand-in Google page (worker/dev-oidc.ts): picks an account and continues. */
+async function pickGoogleAccount(page: Page, email: string, name?: string) {
+	await expect(
+		page.getByRole("heading", { name: "Fake Google (local testing)" }),
+	).toBeVisible();
+	await page.getByLabel("Email").fill(email);
+	if (name) await page.getByLabel("Name").fill(name);
+	await page.getByRole("button", { name: "Continue" }).click();
+}
+
+test("Continue with Google creates the account, then signs in to it", async ({
 	page,
 }) => {
-	await page.goto("/today");
-	await page.getByRole("button", { name: "Sign in with a password" }).click();
-	const field = page.getByLabel("Password", { exact: true });
-	await field.fill("peek-a-boo-123");
-	await expect(field).toHaveAttribute("type", "password");
-	await page.getByRole("button", { name: "Show password" }).click();
-	await expect(field).toHaveAttribute("type", "text");
-	await expect(field).toHaveValue("peek-a-boo-123");
-	await page.getByRole("button", { name: "Hide password" }).click();
-	await expect(field).toHaveAttribute("type", "password");
-
-	await page.getByLabel("Email").fill(uniqueEmail());
-	await page.getByRole("button", { name: "Sign in", exact: true }).click();
-	await expect(page.getByRole("alert")).toContainText(
-		"Incorrect email or password",
+	const email = `e2e-${Date.now()}-${process.pid}@gmail.com`;
+	await page.goto("/login");
+	await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+	await page.getByRole("link", { name: "Continue with Google" }).click();
+	await pickGoogleAccount(page, email, "Grace Hopper");
+	await expectReady(page);
+	await expect(page).toHaveURL(/\/today$/);
+	await open(page, "/settings");
+	await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+		"Grace Hopper",
 	);
-	await page
-		.getByRole("button", { name: "Sign in with an emailed code instead" })
-		.click();
+	await expect(page.getByText(`Connected to ${email}.`)).toBeVisible();
+
+	await page.context().clearCookies();
+	await page.goto("/login");
+	await page.getByRole("link", { name: "Continue with Google" }).click();
+	await pickGoogleAccount(page, email);
+	await expectReady(page);
+});
+
+test("Google won't take over an email account; it's connected from Settings instead", async ({
+	page,
+}) => {
+	const email = await signUp(page);
+	await page.context().clearCookies();
+	await page.goto("/login");
+	await page.getByRole("link", { name: "Continue with Google" }).click();
+	await pickGoogleAccount(page, email);
+	await expect(page.getByRole("alert")).toContainText(
+		"There's already a mythings account with this email",
+	);
+
+	await signIn(page, email);
+	await open(page, "/settings");
+	await page.getByRole("button", { name: "Connect Google…" }).click();
+	await pickGoogleAccount(page, email);
+	await expect(page.getByText("Google is connected.")).toBeVisible();
+	await expect(page.getByText(`Connected to ${email}.`)).toBeVisible();
+
+	await page.getByRole("button", { name: "Disconnect" }).click();
+	await expect(page.getByText("Google is disconnected.")).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: "Continue with email" }),
+		page.getByRole("button", { name: "Connect Google…" }),
 	).toBeVisible();
 });
 

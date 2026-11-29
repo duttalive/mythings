@@ -10,3 +10,8 @@ DEV_MAILBOX=true
 
 # Allow new accounts locally (the tests sign up).
 SIGNUPS_OPEN=true
+
+# Optional: "Continue with Google" locally. A real OAuth web client (with the
+# localhost redirect URI), or "fake" for the local stand-in (worker/dev-oidc.ts).
+GOOGLE_CLIENT_ID=fake
+GOOGLE_CLIENT_SECRET=fake

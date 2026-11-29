@@ -28,6 +28,5 @@ export function toMe(row: UserRow): Me {
 		tz: row.tz,
 		settings: JSON.parse(row.settings),
 		encrypted: row.encrypted === 1,
-		hasPassword: row.password_hash !== NO_PASSWORD,
 	};
 }

@@ -7,15 +7,14 @@ import {
 } from "react";
 import type { Me } from "../../shared/schema";
 import { ApiError, api } from "../api";
-import { PasswordInput } from "../components/PasswordInput";
 import {
 	errorClass,
 	focusRing,
 	largeButtonClass,
 	largeInputClass,
+	largeSecondaryButtonClass,
 	standaloneLinkClass,
 } from "../components/ui";
-import { signIn } from "../crypto/account";
 import {
 	cleanCode,
 	type SignedIn,
@@ -23,16 +22,13 @@ import {
 	verifyEmailSignIn,
 } from "./emailSignIn";
 
-/** The first step, the code, or (for accounts that still have one) a password. */
-type Step = "email" | "code" | "password";
+/** The email form, then the code. */
+type Step = "email" | "code";
 
 const MESSAGES: Record<string, string> = {
-	invalid_credentials: "Incorrect email or password.",
 	too_many_attempts: "Too many attempts. Wait a minute and try again.",
 	too_many_emails:
 		"We've sent several emails to this address today. Check your spam folder, or try again tomorrow.",
-	login_locked:
-		"Too many unsuccessful sign-ins. Try again later, or sign in with an emailed code instead.",
 	signups_closed: "Sign-ups are closed on this server.",
 	wrong_code: "That code isn't right. Check the email and try again.",
 	code_expired:
@@ -40,11 +36,15 @@ const MESSAGES: Record<string, string> = {
 	link_expired:
 		"This link has expired or was already used. Sign in again to get a new one.",
 	email_failed: "We couldn't send the email just now. Please try again.",
+	google_failed:
+		"Signing in with Google didn't work. Please try again, or use your email.",
+	google_cancelled: "Google sign-in was cancelled.",
+	google_email_in_use:
+		"There's already a mythings account with this email. Sign in with an emailed code, then connect Google in Settings → Account.",
 };
 
 const FIELD_MESSAGES: Record<string, string> = {
 	email: "Enter a valid email address.",
-	password: "Password must be at least 8 characters.",
 	name: "Enter your name (up to 100 characters).",
 	code: "Enter the 6-digit code from the email.",
 };
@@ -322,6 +322,63 @@ function CodeStep({
 	);
 }
 
+/** Google's "G", in its own colours (Google's sign-in branding guidelines). */
+function GoogleLogo() {
+	return (
+		<svg viewBox="0 0 48 48" aria-hidden="true" className="size-5 shrink-0">
+			<path
+				fill="#FFC107"
+				d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"
+			/>
+			<path
+				fill="#FF3D00"
+				d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"
+			/>
+			<path
+				fill="#4CAF50"
+				d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"
+			/>
+			<path
+				fill="#1976D2"
+				d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"
+			/>
+		</svg>
+	);
+}
+
+/** "Continue with Google": a plain link; the server takes it from there (worker/oauth.ts). */
+function GoogleButton() {
+	const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+	return (
+		<a
+			href={`/api/auth/oauth/google/start?tz=${encodeURIComponent(tz)}`}
+			className={`${largeSecondaryButtonClass} gap-2`}
+		>
+			<GoogleLogo />
+			Continue with Google
+		</a>
+	);
+}
+
+/** An error the server sent people back with (`/login?error=…`), once. */
+function useReturnedError(): string | null {
+	const [code] = useState(() => {
+		const params = new URLSearchParams(window.location.search);
+		const error = params.get("error");
+		if (error) {
+			params.delete("error");
+			const rest = params.toString();
+			window.history.replaceState(
+				null,
+				"",
+				`${window.location.pathname}${rest ? `?${rest}` : ""}`,
+			);
+		}
+		return error;
+	});
+	return code ? (MESSAGES[code] ?? MESSAGES.google_failed ?? null) : null;
+}
+
 export function LoginPage({
 	initialMode = "login",
 	onSignedIn,
@@ -335,21 +392,24 @@ export function LoginPage({
 	const [signup, setSignup] = useState(initialMode === "signup");
 	const [step, setStep] = useState<Step>("email");
 	const [signupsOpen, setSignupsOpen] = useState(false);
+	const [google, setGoogle] = useState(false);
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
-	const [password, setPassword] = useState("");
 	const [challengeId, setChallengeId] = useState<string | null>(null);
-	const [error, setError] = useState<string | null>(null);
+	const returned = useReturnedError();
+	const [error, setError] = useState<string | null>(returned);
 	const [busy, setBusy] = useState(false);
 	const { finish, nameStep } = useFinishSignIn(onSignedIn);
 	const nameId = useId();
 	const emailId = useId();
-	const passwordId = useId();
 	const errorId = useId();
 
 	useEffect(() => {
-		api<{ signupsOpen: boolean }>("/auth/config")
-			.then((c) => setSignupsOpen(c.signupsOpen))
+		api<{ signupsOpen: boolean; providers?: string[] }>("/auth/config")
+			.then((c) => {
+				setSignupsOpen(c.signupsOpen);
+				setGoogle(c.providers?.includes("google") === true);
+			})
 			.catch(() => {});
 	}, []);
 
@@ -362,10 +422,6 @@ export function LoginPage({
 		setBusy(true);
 		setError(null);
 		try {
-			if (step === "password") {
-				onSignedIn(await signIn(email, password));
-				return;
-			}
 			await sendEmail();
 			setStep("code");
 		} catch (err) {
@@ -392,23 +448,35 @@ export function LoginPage({
 			/>
 		);
 
-	const title =
-		step === "password"
-			? "Sign in with your password"
-			: signup
-				? "Create your account"
-				: "Sign in to mythings";
-	const intro =
-		step === "password"
-			? "For accounts made before email sign-in. Passwords are going away soon; you can always sign in with an emailed code."
-			: signup
-				? "Free. Your tasks sync across all your devices and work offline."
-				: "We'll email you a link and a code to sign in. No password needed.";
-
 	return (
-		<AuthScreen title={title} intro={intro} onHome={onHome}>
-			<form onSubmit={submit} className="mt-8 flex flex-col gap-4" noValidate>
-				{signup && step === "email" && (
+		<AuthScreen
+			title={signup ? "Create your account" : "Sign in to mythings"}
+			intro={
+				signup
+					? "Free. Your tasks sync across all your devices and work offline."
+					: "No password needed: continue with Google, or we'll email you a link and a code."
+			}
+			onHome={onHome}
+		>
+			{google && (
+				<div className="mt-8 flex flex-col gap-4">
+					<GoogleButton />
+					<div
+						className="flex items-center gap-3 text-xs text-[var(--fg-muted)]"
+						aria-hidden="true"
+					>
+						<span className="h-px flex-1 bg-[var(--border)]" />
+						or
+						<span className="h-px flex-1 bg-[var(--border)]" />
+					</div>
+				</div>
+			)}
+			<form
+				onSubmit={submit}
+				className={`${google ? "mt-4" : "mt-8"} flex flex-col gap-4`}
+				noValidate
+			>
+				{signup && (
 					<div className="flex flex-col gap-1.5">
 						<label htmlFor={nameId} className="text-sm font-medium">
 							Name
@@ -431,7 +499,7 @@ export function LoginPage({
 					<input
 						id={emailId}
 						type="email"
-						autoComplete={step === "password" ? "username" : "email"}
+						autoComplete="email"
 						required
 						value={email}
 						onChange={(e) => setEmail(e.target.value)}
@@ -439,22 +507,6 @@ export function LoginPage({
 						className={inputClass}
 					/>
 				</div>
-				{step === "password" && (
-					<div className="flex flex-col gap-1.5">
-						<label htmlFor={passwordId} className="text-sm font-medium">
-							Password
-						</label>
-						<PasswordInput
-							id={passwordId}
-							autoComplete="current-password"
-							required
-							value={password}
-							onChange={(e) => setPassword(e.target.value)}
-							aria-describedby={error ? errorId : undefined}
-							className={inputClass}
-						/>
-					</div>
-				)}
 
 				{error && (
 					<p id={errorId} role="alert" className={errorClass}>
@@ -468,63 +520,27 @@ export function LoginPage({
 					aria-busy={busy}
 					className={`mt-2 ${largeButtonClass}`}
 				>
-					{step === "password"
-						? busy
-							? "Signing in…"
-							: "Sign in"
-						: busy
-							? "Sending…"
-							: signup
-								? "Create account"
-								: "Continue with email"}
+					{busy
+						? "Sending…"
+						: signup
+							? "Create account"
+							: "Continue with email"}
 				</button>
-				{step === "email" && (signup || signupsOpen) && <AgreementLine />}
+				{(signup || signupsOpen) && <AgreementLine />}
 			</form>
 
-			<div className="mt-6 flex flex-col items-center gap-2 text-center text-sm text-[var(--fg-muted)]">
-				{step === "password" ? (
+			{(signup || signupsOpen) && (
+				<p className="mt-6 text-center text-sm text-[var(--fg-muted)]">
+					{signup ? "Already have an account?" : "New here?"}{" "}
 					<button
 						type="button"
-						onClick={() => go("email", false)}
+						onClick={() => go("email", !signup)}
 						className={standaloneLinkClass}
 					>
-						Sign in with an emailed code instead
+						{signup ? "Sign in" : "Create an account"}
 					</button>
-				) : signup ? (
-					<p>
-						Already have an account?{" "}
-						<button
-							type="button"
-							onClick={() => go("email", false)}
-							className={standaloneLinkClass}
-						>
-							Sign in
-						</button>
-					</p>
-				) : (
-					<>
-						{signupsOpen && (
-							<p>
-								New here?{" "}
-								<button
-									type="button"
-									onClick={() => go("email", true)}
-									className={standaloneLinkClass}
-								>
-									Create an account
-								</button>
-							</p>
-						)}
-						<button
-							type="button"
-							onClick={() => go("password", false)}
-							className={standaloneLinkClass}
-						>
-							Sign in with a password
-						</button>
-					</>
-				)}
-			</div>
+				</p>
+			)}
 		</AuthScreen>
 	);
 }

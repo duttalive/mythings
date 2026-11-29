@@ -65,7 +65,8 @@ mythings/
 │  └─ dates.ts             # local-date helpers (YYYY-MM-DD strings, tz-aware)
 ├─ worker/
 │  ├─ index.ts             # Hono app, routes, DO export
-│  ├─ auth.ts              # password login (pre-2.10.0 accounts), logout, session middleware
+│  ├─ auth.ts              # auth config, logout, session middleware
+│  ├─ oauth.ts / google.ts # Continue with Google (OpenID Connect); dev-oidc.ts is a local stand-in for tests
 │  ├─ email-signin.ts      # sign-in and sign-up by emailed link or code
 │  ├─ user-store.ts        # UserStore Durable Object
 │  ├─ db/migrations/       # D1 migrations
@@ -363,14 +364,18 @@ The Worker authenticates `GET /api/sync/ws` (session + same-origin `Origin`), th
 | POST   | `/auth/email/start`        | `{email, name?, tz?}` → 202 `{challengeId}`; emails a sign-in link (`/email-sign-in?token=`) and a 6-digit code. Same answer and work for any address (2.10.0) |
 | POST   | `/auth/email/link`         | `{token}` → `{email}` for the page the link opens (doesn't use the link)                            |
 | POST   | `/auth/email/verify`       | `{token}` or `{challengeId, code}` → `{user, created}`; creates the account if new (needs `SIGNUPS_OPEN`), replaces any current session |
-| POST   | `/auth/login`              | `{email, password, legacyPassword?}` → session cookie, for accounts made before 2.10.0 (§8.5)       |
+| GET    | `/auth/oauth/google/start` | `?tz=` → 302 to Google (state, nonce, PKCE S256 kept in the `__Host-mt_oauth` cookie, 10 min) (2.11.0) |
+| POST   | `/auth/oauth/google/link`  | recent sign-in → `{url}`: connect Google to the signed-in account                                   |
+| GET    | `/auth/oauth/google/callback` | Google's redirect: code → ID token → sign in / create / connect; 303 to `/today`, `/login?error=…` or `/settings?google=…` |
+| GET    | `/auth/identities`         | `[{provider, email, createdAt}]` connected to this account                                          |
+| DELETE | `/auth/identities/google`  | disconnects Google                                                                                  |
 | POST   | `/auth/logout`             | clears session                                                                                      |
 | GET    | `/keys`                    | the account's sealed data key `{version, passphraseSalt?, wrappedByPassword, wrappedByRecovery}` (404 if none) |
 | PUT    | `/keys`                    | `{version, passphraseSalt?, wrappedByPassword, wrappedByRecovery}` → turns encryption on / replaces keys (recent sign-in) |
 | POST   | `/keys/rewrap`             | `{version: 2, passphraseSalt, wrappedByPassword}` → a new passphrase (recent sign-in)               |
 | POST   | `/keys/disable`            | turns encryption off (recent sign-in; keys kept so devices can decrypt)                             |
 | POST   | `/auth/logout-all`         | ends every session of the user, this one included                                                   |
-| GET    | `/me`                      | `{id, email, name, tz, settings, encrypted, hasPassword}`                                           |
+| GET    | `/me`                      | `{id, email, name, tz, settings, encrypted}`                                                        |
 | PATCH  | `/me`                      | update `name`, `tz`, settings                                                                       |
 | GET    | `/sync/ws`                 | WebSocket upgrade → forwarded to `USER_STORE.idFromName(userId)`                                    |
 | POST   | `/sync/push`               | fallback push: `{ops}` → `{acked, errors, rows, purged, rev}`                                       |
@@ -381,12 +386,12 @@ The Worker authenticates `GET /api/sync/ws` (session + same-origin `Origin`), th
 | DELETE | `/push/subscribe`          | remove it                                                                                           |
 
 **Auth:**
-- Sign-in and sign-up by email (2.10.0): one email carries a link and a 6-digit code (`worker/email-signin.ts`, D1 `email_challenges`, one row per address; asking again replaces it). Only hashes are stored (the code hashed with its challenge id). Both work once, for 15 minutes; a code allows 5 tries, counted before comparing, then the challenge is deleted. The link's page only shows the email (`/auth/email/link`); a button posts the token, so scanners and prefetching can't use it up. An unknown address gets a "finish creating your account" email (or, with sign-ups closed, a "no account" email); the response is the same. New accounts have no password (`password_hash` = `!`).
+- Sign-in and sign-up by email (2.10.0): one email carries a link and a 6-digit code (`worker/email-signin.ts`, D1 `email_challenges`, one row per address; asking again replaces it). Only hashes are stored (the code hashed with its challenge id). Both work once, for 15 minutes; a code allows 5 tries, counted before comparing, then the challenge is deleted. The link's page only shows the email (`/auth/email/link`); a button posts the token, so scanners and prefetching can't use it up. An unknown address gets a "finish creating your account" email (or, with sign-ups closed, a "no account" email); the response is the same. Accounts have no password (`password_hash` = `!`; passwords were retired in 2.11.0, migration `0008`).
 - Recent sign-in: changing encryption keys needs a session under 10 minutes old (`requireRecentSignIn`, `worker/session.ts`); otherwise `403 reauth_required` and the app has the person confirm with an emailed code (`ConfirmByEmail`), which replaces the session.
-- Passwords (accounts made before 2.10.0, until they're retired): the client never sends the password, it sends `authKey` (§8.5), which the server treats as the password. PBKDF2-SHA256 via WebCrypto, 100k iterations (the Workers runtime has historically capped PBKDF2 at 100k), 16-byte salt. The hash stores its iteration count (`pbkdf2_sha256$<iter>$<salt>$<hash>`) so it can be raised later; weaker hashes are upgraded on successful login. Passwords can't be changed or reset any more.
+- Continue with Google (2.11.0, `worker/oauth.ts`, `worker/google.ts`): server-side OpenID Connect authorization code flow with PKCE; no Google script on our pages. Scopes `openid email profile`. The ID token is verified with `jose` against Google's JWKS (`iss` accounts.google.com, `aud` = `GOOGLE_CLIENT_ID`, `nonce`, `email_verified`). D1 `identities (provider, subject)` ties Google's `sub` to an account. Signing in: a known `sub` signs in; otherwise an existing account with the same email is linked only if Google is authoritative for it (`@gmail.com`/`@googlemail.com`, or an `hd` claim), else `google_email_in_use` (sign in by email, then connect in Settings); otherwise a new account. Connecting from Settings needs a recent sign-in; a `sub` belongs to one account (`google_taken`). With `GOOGLE_CLIENT_ID=fake` and `DEV_MAILBOX=true`, `worker/dev-oidc.ts` stands in for Google (loopback only); the test servers set this (`scripts/test-dev-vars.sh`).
 - Sessions: a random 32-byte token in an `HttpOnly; Secure; SameSite=Lax` cookie; store only its SHA-256 in D1; 30-day sliding expiry, and at most 180 days after sign-in.
-- Rate limits (Workers Rate Limiting binding, `wrangler.jsonc`): login 5/min per IP, IP+email and email; sign-in emails 5/min per IP and per address (`SIGNUP_LIMITER`); checking codes and links 5/min per IP (`LOGIN_LIMITER`).
-- Longer limits in D1 (`worker/limits.ts`): sign-in emails to one address at most once a minute and 5 times a day; 10 failed password sign-ins in a row lock that email's password sign-in for 15 minutes (counted for unknown emails too; cleared by a successful sign-in).
+- Rate limits (Workers Rate Limiting binding, `wrangler.jsonc`): sign-in emails 5/min per IP and per address (`SIGNUP_LIMITER`); checking codes and links 5/min per IP (`LOGIN_LIMITER`).
+- Longer limits in D1 (`worker/limits.ts`): sign-in emails to one address at most once a minute and 5 times a day.
 - Check `Origin` against `APP_ORIGIN` on state-changing requests and on the WS upgrade.
 - _Single-user alternative:_ put the whole app behind **Cloudflare Access** and derive the user from the email claim of the `Cf-Access-Jwt-Assertion` JWT, verified against the team's certs (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`). Make this switchable with `AUTH_MODE=password|access`.
 
@@ -399,7 +404,7 @@ Opt-in per account (Settings → Security). Goal: the server, its backups and lo
 **Envelope.** AES-256-GCM with a random 12-byte IV: `e1:<base64(iv ‖ ciphertext ‖ tag)>` (`shared/crypto/envelope.ts`). AAD is `"<entity>.<field>"`, not the row id, so the server can copy ciphertext into repeat instances and the client can import copies. Empty strings stay empty. The row schemas accept either plain text (old limits) or an envelope (cap sized for the plain limit × 3 UTF-8 bytes, base64); plain-text limits are checked on the device before encrypting.
 
 **Keys.**
-- *Password keys* (`shared/crypto/password.ts`, accounts made before 2.10.0): `master = PBKDF2-SHA256(password, SHA-256("mythings/v1/" + email), 600k)`; HKDF → `authKey` (sent to the server in place of the password, which hashes it exactly like a password) and `encKey` (never leaves the device). Accounts last used before 2.0.0 still hold a hash of the real password: until 2027-06-01 a device that hasn't seen the account upgraded also sends `legacyPassword`; on a match the server stores the hash of `authKey` instead. A local marker (`mythings:upgraded`, hashed emails) stops a device sending it again.
+- *Password keys* (before 2.11.0): `master = PBKDF2-SHA256(password, SHA-256("mythings/v1/" + email), 600k)`; HKDF → `authKey` (once used to sign in) and `encKey`. Passwords are gone, but version 1 encryption keys are still sealed with `encKey` (`deriveAccountKeys`, kept for that).
 - *Encryption passphrase* (2.10.0): chosen when turning encryption on, separate from sign-in, at least 8 characters (checked on the device). Version 2 keys: `PBKDF2-SHA256(passphrase, random 16-byte salt, 600k)` (`derivePassphraseKey`), salt in `user_keys.passphrase_salt`. Version 1 keys (turned on before 2.10.0) keep `encKey` from the email-salted password derivation, so their passphrase is the old password; changing it moves them to version 2.
 - *Data key (DK)*: random AES-256 key per account. D1 `user_keys` holds it sealed twice: under the passphrase key (column `wrapped_by_password`, AAD `dk.password`, both named from when it was the password) and under the recovery key's HKDF key (AAD `dk.recovery`). `users.encrypted` is the switch.
 - *Recovery key*: 20 random bytes as 32 base32 characters (no 0/1/I/O), grouped by 4. Shown once, before the keys are uploaded.
@@ -411,7 +416,7 @@ Opt-in per account (Settings → Security). Goal: the server, its backups and lo
 
 **Turning on / off.** On: `PUT /keys` (needs a recent sign-in), then `reconcileEncryption` (`src/crypto/reconcile.ts`) runs on every device after a full sync with an empty outbox and rewrites any plain-text field as an encrypted upsert (Trash included). Off: `POST /keys/disable`, then the same pass writes decrypted text back. Keys stay so devices can still read leftovers.
 
-**Unlocking.** A device without the key shows Unlock: passphrase → `GET /keys` → unwrap (version 1 with the email-salted key, version 2 with the salt). Signing in with a password still opens version 1 keys straight away. The recovery key opens DK and then asks for a new passphrase (`POST /keys/rewrap`), which is how a forgotten passphrase is reset. "Start over" puts a new DK, passphrase and recovery key in place; old envelopes show 🔒.
+**Unlocking.** A device without the key shows Unlock: passphrase → `GET /keys` → unwrap (version 1 with the email-salted key, version 2 with the salt). The recovery key opens DK and then asks for a new passphrase (`POST /keys/rewrap`), which is how a forgotten passphrase is reset. "Start over" puts a new DK, passphrase and recovery key in place; old envelopes show 🔒.
 
 **Elsewhere.** Reminders carry the envelopes (`bodyEntity` says whose title the body is); the service worker decrypts with the device key or shows a generic notice; envelopes too long for a push are left out. Export is decrypted on the device; import is planned on the device (`planImport` with decrypted tag names) and applied through the engine. Background Sync encrypts queued text with the device key when there's no passcode.
 

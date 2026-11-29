@@ -9,6 +9,7 @@ import {
 	emailStartSchema,
 	emailVerifySchema,
 } from "../shared/schema";
+import { findOrCreateUser } from "./accounts";
 import { clientIp, limit, limitAddress } from "./auth";
 import { randomToken, sha256Hex } from "./crypto";
 import { ApiError, readJson } from "./http";
@@ -21,7 +22,7 @@ import {
 	signInMail,
 } from "./mail";
 import { createSession, endThisSession } from "./session";
-import { type AppEnv, NO_PASSWORD, toMe, type UserRow } from "./types";
+import { type AppEnv, toMe } from "./types";
 
 type Env = AppEnv["Bindings"];
 
@@ -193,47 +194,11 @@ emailSignIn.post("/verify", async (c) => {
 	if (claimed.meta.changes !== 1)
 		throw new ApiError(400, "token" in body ? "link_expired" : "code_expired");
 
-	let user = await c.env.DB.prepare("SELECT * FROM users WHERE email = ?")
-		.bind(challenge.email)
-		.first<UserRow>();
-	let created = false;
-	if (!user) {
-		if (c.env.SIGNUPS_OPEN !== "true")
-			throw new ApiError(403, "signups_closed");
-		const row: UserRow = {
-			id: ulid(),
-			email: challenge.email,
-			name: challenge.name,
-			password_hash: NO_PASSWORD,
-			tz: challenge.tz,
-			settings: "{}",
-			created_at: Date.now(),
-		};
-		const inserted = await c.env.DB.prepare(
-			`INSERT INTO users (id, email, name, password_hash, tz, settings, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING`,
-		)
-			.bind(
-				row.id,
-				row.email,
-				row.name,
-				row.password_hash,
-				row.tz,
-				row.settings,
-				row.created_at,
-			)
-			.run();
-		if (inserted.meta.changes === 1) {
-			user = row;
-			created = true;
-		} else {
-			// Created a moment ago by another request: sign in to it.
-			user = await c.env.DB.prepare("SELECT * FROM users WHERE email = ?")
-				.bind(challenge.email)
-				.first<UserRow>();
-			if (!user) throw new ApiError(500, "internal_error");
-		}
-	}
+	const { user, created } = await findOrCreateUser(c.env, {
+		email: challenge.email,
+		name: challenge.name,
+		tz: challenge.tz,
+	});
 
 	await endThisSession(c);
 	await createSession(c, user.id);

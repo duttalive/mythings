@@ -17,6 +17,7 @@ import {
 } from "../../shared/schema";
 import { ApiError, api } from "../api";
 import { useAuth } from "../auth/AuthGate";
+import { SignInMethods } from "../auth/SignInMethods";
 import { APP_VERSION } from "../changelog";
 import { ChevronIcon, GearIcon } from "../components/icons";
 import { ListPage } from "../components/ListPage";
@@ -556,14 +557,7 @@ function AccountSettings({ passwordMode }: { passwordMode: boolean }) {
 			<NameSetting />
 			{passwordMode && (
 				<>
-					<ActionRow
-						text="How you sign in"
-						hint={
-							user.hasPassword === false
-								? "With a code or link we email you. There's no password to remember."
-								: "With a code or link we email you. Your old password also still works for now; passwords are going away in a coming update."
-						}
-					/>
+					<SignInMethods />
 					<ActionRow
 						text="Sign out of all devices"
 						hint="Including this one. You'll need to sign in again everywhere."
