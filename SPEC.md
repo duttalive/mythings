@@ -611,9 +611,9 @@ A task's `notes` is its Task Notes: a Notion-style editor (TipTap 3, `src/notes/
 
 ### 10.14 Tabs (desktop, 2.8.0)
 
-- At ≥ 1024px a tab strip (`src/tabs/TabStrip.tsx`) sits above the page. Each tab is an app path; the URL is always the active tab's path, and navigating changes only the active tab (`TabsProvider`). Pure state helpers in `src/tabs/tabs.ts` (open next to the active tab, close → neighbour, last tab stays, wrap-around stepping, max 12). Stored per device in `mythings:tabs:<userId>`; on load the current URL becomes the active tab's path. Only same-origin, non-`/api/` paths are kept.
+- At ≥ 1024px a tab strip (`src/tabs/TabStrip.tsx`) sits above the page. Each tab is an app path; the URL is always the active tab's path, and navigating changes only the active tab (`TabsProvider`). Pure state helpers in `src/tabs/tabs.ts` (open next to the active tab, close → neighbour, last tab stays, wrap-around stepping, `moveTab` reordering, max 12). Tabs reorder by dragging (2.10.1): a small pointer drag in `TabStrip` (6px threshold, window listeners while pressed, Esc cancels, the click ending a drag is swallowed), not dnd-kit, so it can't interfere with the list drag and drop. Stored per device in `mythings:tabs:<userId>`; on load the current URL becomes the active tab's path. Only same-origin, non-`/api/` paths are kept.
 - Opening in a new tab: ⌘/Ctrl-click or middle-click on any same-app link (a document capture listener), middle-click on a task row (`/notes/:id`) or project row (`/project/:id`), and "Open in New Tab" in the card's ⋯ menu. ⌘-click on rows still selects.
-- Shortcuts (capture phase, desktop only): ⌘T / Ctrl+T (browsers usually keep it in a normal tab), ⌥⌘T / Ctrl+Alt+T new tab (Today); ⌥⌘W close; ⌥⌘← / ⌥⌘→ previous/next. Tab names come from the page (list name, or the project/area/bucket/tag/task title).
+- Shortcuts (capture phase, desktop only): ⌘T / Ctrl+T (browsers usually keep it in a normal tab), ⌥⌘T / Ctrl+Alt+T new tab (Today); ⌥⌘W close; ⌥⌘← / ⌥⌘→ previous/next; ⌥⇧⌘← / ⌥⇧⌘→ move the active tab (2.10.1, `shiftActive`, stops at the ends). Tab names come from the page (list name, or the project/area/bucket/tag/task title).
 - Below 1024px there's no strip and "open in new tab" just navigates; stored tabs are kept for when the window is wide again.
 
 ---

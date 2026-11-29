@@ -62,6 +62,23 @@ export function activate(state: TabsState, id: string): TabsState {
 		: state;
 }
 
+/** Moves a tab to position `to` (0 is the left end); the active tab stays active. */
+export function moveTab(state: TabsState, id: string, to: number): TabsState {
+	const from = state.tabs.findIndex((t) => t.id === id);
+	if (from < 0 || to < 0 || to >= state.tabs.length || from === to)
+		return state;
+	const tabs = [...state.tabs];
+	const [tab] = tabs.splice(from, 1);
+	tabs.splice(to, 0, tab as Tab);
+	return { ...state, tabs };
+}
+
+/** Moves the active tab one place left (-1) or right (+1), stopping at the ends. */
+export function shiftActive(state: TabsState, by: -1 | 1): TabsState {
+	const index = state.tabs.findIndex((t) => t.id === state.activeId);
+	return moveTab(state, state.activeId, index + by);
+}
+
 /** The tab `by` places to the left (-1) or right (+1) of the active one, wrapping around. */
 export function stepTab(state: TabsState, by: -1 | 1): TabsState {
 	const n = state.tabs.length;

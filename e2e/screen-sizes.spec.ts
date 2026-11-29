@@ -219,7 +219,36 @@ test.describe("desktop tabs", () => {
 		await strip.getByRole("button", { name: "Close Today" }).click();
 		await expect.poll(tabNames).toEqual(["Inbox", "Plan the offsite"]);
 
-		// Tabs are remembered on this device.
+		// Tabs reorder by dragging, and from the keyboard (⌥⇧⌘← / →).
+		await page.keyboard.press("ControlOrMeta+Alt+t");
+		await expect.poll(tabNames).toEqual(["Inbox", "Plan the offsite", "Today"]);
+		const todayTab = strip.getByRole("tab", { name: "Today", exact: true });
+		const inboxTab = strip.getByRole("tab", { name: "Inbox", exact: true });
+		const from = await todayTab.boundingBox();
+		const to = await inboxTab.boundingBox();
+		if (!from || !to) throw new Error("tabs not laid out");
+		const y = from.y + from.height / 2;
+		await page.mouse.move(from.x + from.width / 2, y);
+		await page.mouse.down();
+		for (let i = 1; i <= 10; i++)
+			await page.mouse.move(
+				from.x +
+					from.width / 2 +
+					((to.x + 4 - from.x - from.width / 2) * i) / 10,
+				y,
+			);
+		await page.mouse.up();
+		await expect.poll(tabNames).toEqual(["Today", "Inbox", "Plan the offsite"]);
+		await expect(page).toHaveURL(/\/today$/);
+		await page.keyboard.press("ControlOrMeta+Alt+Shift+ArrowRight");
+		await expect.poll(tabNames).toEqual(["Inbox", "Today", "Plan the offsite"]);
+		// A click without dragging still switches tabs.
+		await inboxTab.click();
+		await expect(page).toHaveURL(/\/inbox$/);
+		await strip.getByRole("button", { name: "Close Today" }).click();
+
+		// Tabs are remembered on this device, in their order.
+		await strip.getByRole("tab", { name: "Plan the offsite" }).click();
 		await expectSynced(page);
 		await page.reload();
 		await expect.poll(tabNames).toEqual(["Inbox", "Plan the offsite"]);

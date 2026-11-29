@@ -23,10 +23,12 @@ import {
 	appPath,
 	closeTab,
 	initialTabs,
+	moveTab,
 	NEW_TAB_PATH,
 	navigateActive,
 	openTab,
 	readTabs,
+	shiftActive,
 	stepTab,
 	type TabsState,
 } from "./tabs";
@@ -51,6 +53,8 @@ type TabsContextValue = {
 	newTab: (path?: string) => void;
 	close: (id: string) => void;
 	select: (id: string) => void;
+	/** Moves a tab to another position in the strip. */
+	move: (id: string, to: number) => void;
 	/** Opens a page in a new tab (or just opens it, without tabs). */
 	openInNewTab: (path: string) => void;
 };
@@ -116,16 +120,17 @@ export function TabsProvider({ children }: { children: ReactNode }) {
 			newTab: (path = NEW_TAB_PATH) => go(openTab(stateRef.current, path)),
 			close: (id) => go(closeTab(stateRef.current, id)),
 			select: (id) => go(activate(stateRef.current, id)),
+			move: (id, to) => setState(moveTab(stateRef.current, id, to)),
 			openInNewTab: (path) =>
 				enabled
 					? go(openTab(stateRef.current, path))
 					: router.history.push(path),
 		}),
-		[enabled, state, go, router],
+		[enabled, state, go, router, setState],
 	);
 
 	// Shortcuts: ⌘T where the browser lets the app have it, and ⌥⌘T always;
-	// ⌥⌘W closes the tab; ⌥⌘← / ⌥⌘→ switch tabs.
+	// ⌥⌘W closes the tab; ⌥⌘← / ⌥⌘→ switch tabs; ⌥⇧⌘← / ⌥⇧⌘→ move the tab.
 	useEffect(() => {
 		if (!enabled) return;
 		const onKeyDown = (e: KeyboardEvent) => {
@@ -148,11 +153,19 @@ export function TabsProvider({ children }: { children: ReactNode }) {
 					e.preventDefault();
 					go(stepTab(stateRef.current, 1));
 					return;
+				case "mod+alt+shift+left":
+					e.preventDefault();
+					setState(shiftActive(stateRef.current, -1));
+					return;
+				case "mod+alt+shift+right":
+					e.preventDefault();
+					setState(shiftActive(stateRef.current, 1));
+					return;
 			}
 		};
 		window.addEventListener("keydown", onKeyDown, true);
 		return () => window.removeEventListener("keydown", onKeyDown, true);
-	}, [enabled, go]);
+	}, [enabled, go, setState]);
 
 	// ⌘/Ctrl-click or middle-click on a link to a page of the app opens it in a new app tab.
 	useEffect(() => {

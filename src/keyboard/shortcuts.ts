@@ -61,6 +61,11 @@ export const SHORTCUTS: Shortcut[] = [
 		label: "Previous / next tab",
 		group: "Navigate",
 	},
+	{
+		combos: ["mod+alt+shift+left", "mod+alt+shift+right"],
+		label: "Move tab left / right",
+		group: "Navigate",
+	},
 	{ combos: ["mod+k"], label: "Complete", group: "Edit" },
 	{ combos: ["mod+alt+k"], label: "Cancel", group: "Edit" },
 	{

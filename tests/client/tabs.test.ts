@@ -6,9 +6,11 @@ import {
 	closeTab,
 	initialTabs,
 	MAX_TABS,
+	moveTab,
 	navigateActive,
 	openTab,
 	readTabs,
+	shiftActive,
 	stepTab,
 	type TabsState,
 } from "../../src/tabs/tabs";
@@ -76,5 +78,26 @@ describe("app tabs", () => {
 		});
 		expect(readTabs(null)).toBeNull();
 		expect(readTabs({ tabs: [], activeId: "x" })).toBeNull();
+	});
+
+	it("reorders tabs, keeping the active one active", () => {
+		let s = openTab(openTab(initialTabs("/inbox"), "/today"), "/anytime");
+		const [inbox, today, anytime] = s.tabs.map((t) => t.id) as string[];
+		s = moveTab(s, anytime as string, 0);
+		expect(paths(s)).toEqual(["/anytime", "/inbox", "/today"]);
+		expect(activeTab(s).path).toBe("/anytime");
+		s = moveTab(s, inbox as string, 2);
+		expect(paths(s)).toEqual(["/anytime", "/today", "/inbox"]);
+		// Out of range or unknown: nothing changes.
+		expect(moveTab(s, today as string, 3)).toBe(s);
+		expect(moveTab(s, "nope", 0)).toBe(s);
+
+		// From the keyboard, the active tab moves one place, stopping at the ends.
+		expect(shiftActive(s, -1)).toBe(s);
+		s = shiftActive(s, 1);
+		expect(paths(s)).toEqual(["/today", "/anytime", "/inbox"]);
+		s = shiftActive(shiftActive(s, 1), 1);
+		expect(paths(s)).toEqual(["/today", "/inbox", "/anytime"]);
+		expect(activeTab(s).path).toBe("/anytime");
 	});
 });

@@ -208,9 +208,10 @@ On a computer (a window at least 1024 pixels wide), a **tab strip** above the pa
 - **New tab:** the **+** button, **⌘T** / **Ctrl+T** (where your browser lets the app use it; in a normal browser tab it usually opens a browser tab instead), or **⌥⌘T** / **Ctrl+Alt+T**, which always works. A new tab opens Today.
 - **Open something in a new tab:** **⌘-click** / **Ctrl-click** (or middle-click) a list in the sidebar or any link in the app, **middle-click** a task (its Task Notes page) or a project, or choose **Open in New Tab** in an open task's **⋯** menu. (⌘-click on a task still selects it.)
 - **Switch:** click a tab, or **⌥⌘←** / **⌥⌘→** (**Ctrl+Alt+←/→**).
+- **Reorder:** drag a tab left or right along the strip and let go where you want it; the other tabs slide out of the way (press **Esc** while dragging to put it back). From the keyboard, **⌥⇧⌘←** / **⌥⇧⌘→** (**Ctrl+Alt+Shift+←/→**) moves the tab you're in one place left or right.
 - **Close:** the **×** on a tab (it shows when you point at a tab), a middle-click on the tab, or **⌥⌘W** / **Ctrl+Alt+W**. The last tab can't be closed.
 - Going to another page changes only the tab you're in. Each tab is named after what it shows.
-- Up to 12 tabs. They're remembered on this device, so they're back after a reload, but they aren't synced to your other devices. Phones and tablets don't show tabs.
+- Up to 12 tabs. They're remembered on this device, in their order, so they're back after a reload, but they aren't synced to your other devices. Phones and tablets don't show tabs.
 
 ### 2.4 Reading a task row
 
@@ -1030,6 +1031,7 @@ Press **?** to see the list in the app:
 | New tab (desktop)                        | ⌘T where allowed, or ⌥⌘T               |
 | Close tab                                | ⌥⌘W                                    |
 | Previous / next tab                      | ⌥⌘← / ⌥⌘→                              |
+| Move tab left / right                    | ⌥⇧⌘← / ⌥⇧⌘→                            |
 | Settings                                 | ⌘,                                     |
 | Undo / Redo                              | ⌘Z / ⌘⇧Z                               |
 | Shortcut help                            | ?                                      |
