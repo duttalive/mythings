@@ -1,13 +1,15 @@
 // /privacy and /terms: public (no sign-in), bundled so they work offline.
 // They describe the hosted instance at mythings.dynocoder.com; a fork that
-// runs its own instance should replace the operator and contact details.
+// runs its own instance should replace the operator (src/lib/business.ts) and
+// contact details.
 
 import { type ReactNode, useEffect } from "react";
 import { buttonClass } from "../components/ui";
+import { BUSINESS, BUSINESS_LINE } from "../lib/business";
 
 export const LEGAL_CONTACT = "dutta@dynocoder.com";
 /** When the policies last changed. Update it with any change to their text. */
-export const LEGAL_UPDATED = "2026-11-29";
+export const LEGAL_UPDATED = "2026-11-30";
 
 const updated = new Date(`${LEGAL_UPDATED}T12:00:00Z`).toLocaleDateString(
 	undefined,
@@ -22,6 +24,35 @@ const Mail = () => (
 		{LEGAL_CONTACT}
 	</a>
 );
+
+/** The business behind the service, at the end of each policy. */
+function WhoWeAre() {
+	return (
+		<>
+			<h2>Who we are</h2>
+			<ul>
+				<li>
+					<strong>Business:</strong> {BUSINESS.name}
+				</li>
+				<li>
+					<strong>Constitution:</strong> {BUSINESS.constitution}
+				</li>
+				<li>
+					<strong>GSTIN:</strong> {BUSINESS.gstin}
+				</li>
+				<li>
+					<strong>Address:</strong>{" "}
+					<address className="inline not-italic">
+						{BUSINESS.address.join(", ")}
+					</address>
+				</li>
+				<li>
+					<strong>Email:</strong> <Mail />
+				</li>
+			</ul>
+		</>
+	);
+}
 
 function LegalPage({
 	title,
@@ -54,6 +85,7 @@ function LegalPage({
 			<div className="mt-8 leading-relaxed [&_h2]:mt-10 [&_h2]:text-lg [&_h2]:font-semibold [&_li]:mt-1.5 [&_p]:mt-3 [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_code]:rounded [&_code]:bg-[var(--hover)] [&_code]:px-1 [&_code]:text-[0.9em]">
 				<p>{intro}</p>
 				{children}
+				<WhoWeAre />
 			</div>
 			<nav
 				aria-label="Legal"
@@ -69,6 +101,7 @@ function LegalPage({
 					Changelog
 				</a>
 			</nav>
+			<p className="mt-4 text-xs text-[var(--fg-muted)]">{BUSINESS_LINE}</p>
 		</main>
 	);
 }
@@ -81,8 +114,10 @@ export function PrivacyPage() {
 				<>
 					This policy explains what the mythings service at
 					mythings.dynocoder.com stores about you, why, who else handles it, and
-					what you can do about it. The service is run by the owner of
-					dynocoder.com ("we", "us"). Questions or requests: <Mail />.
+					what you can do about it. The service is run by {BUSINESS.name}, a
+					proprietorship in Bengaluru, India ("we", "us"), which is responsible
+					for your data; its details are at the end of this page. Questions or
+					requests: <Mail />.
 				</>
 			}
 		>
@@ -298,8 +333,9 @@ export function TermsPage() {
 			intro={
 				<>
 					These terms cover your use of the mythings service at
-					mythings.dynocoder.com, run by the owner of dynocoder.com ("we",
-					"us"). By creating an account or using the service, you agree to them.
+					mythings.dynocoder.com, run by {BUSINESS.name}, a proprietorship in
+					Bengaluru, India ("we", "us"); its details are at the end of this
+					page. By creating an account or using the service, you agree to them.
 					Questions: <Mail />.
 				</>
 			}

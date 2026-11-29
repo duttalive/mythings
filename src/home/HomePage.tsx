@@ -18,6 +18,7 @@ import {
 	SearchIcon,
 } from "../components/icons";
 import { Checkbox } from "../components/rows";
+import { BUSINESS_LINE } from "../lib/business";
 import { VIEWS } from "../lib/views";
 
 const REPO_URL = "https://github.com/duttalive/mythings";
@@ -230,10 +231,13 @@ export function HomePage({ go }: Props) {
 
 			<footer className="border-t border-[var(--border)]">
 				<div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 pb-[max(2rem,env(safe-area-inset-bottom))] text-sm text-[var(--fg-muted)] sm:flex-row sm:items-center sm:justify-between sm:px-8">
-					<p>
-						mythings {APP_VERSION} · Inspired by Things 3; not affiliated with
-						Cultured Code.
-					</p>
+					<div className="flex flex-col gap-1">
+						<p>
+							mythings {APP_VERSION} · Inspired by Things 3; not affiliated with
+							Cultured Code.
+						</p>
+						<p className="text-xs">{BUSINESS_LINE}</p>
+					</div>
 					<nav
 						aria-label="Footer"
 						className="flex flex-wrap gap-x-4 gap-y-2 [&_a]:rounded [&_a]:transition-colors [&_a]:duration-150 pointer-coarse:[&_a]:py-2"
