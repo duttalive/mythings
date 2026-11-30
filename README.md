@@ -16,6 +16,7 @@ mythings follows the Things 3 way of working (Inbox → Today → Upcoming → A
 
 - **Lists that match how you plan:** Inbox, Today (with This Evening), Upcoming, Anytime, Someday, Overdue and Logbook, plus Life Buckets that group Areas and Projects, Headings, checklists and nested tags.
 - **Task Notes:** Notion-style notes on every task (headings, lists, checkboxes, toggles, callouts, tables), stored as Markdown, with a full-page view and a searchable Task Notes page.
+- **No passwords:** sign in with a code or link we email you, or with Google.
 - **End-to-end encryption (optional):** task text is encrypted on your devices before it syncs.
 - **Natural scheduling:** type "tomorrow", "next fri" or "in 2 weeks"; deadlines, reminders and repeating tasks (fixed or after completion).
 - **Keyboard first:** Quick Entry, Quick Find and shortcuts for nearly everything, with multi-select and drag and drop.

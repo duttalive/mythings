@@ -127,6 +127,10 @@ export function HomePage({ go }: Props) {
 							</a>
 						)}
 					</div>
+					<p className="mt-4 text-sm text-[var(--fg-muted)]">
+						No password to remember: continue with Google, or with a code we
+						email you.
+					</p>
 
 					<TodayPreview />
 				</section>
@@ -222,7 +226,8 @@ export function HomePage({ go }: Props) {
 							Clear your head. Start with your Inbox.
 						</h2>
 						<p className="mx-auto mt-3 max-w-md text-[var(--fg-muted)]">
-							Free, no ads, works on any device with a modern browser.
+							Free, no ads, no passwords. Works on any device with a modern
+							browser.
 						</p>
 						<div className="mt-7 flex justify-center">{primaryCta}</div>
 					</div>

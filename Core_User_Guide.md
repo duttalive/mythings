@@ -45,7 +45,7 @@ Visiting the app signed out shows the public home page.
 What's on it:
 
 - **The top bar:** the mythings logo, **What's new** (the [changelog](#19-public-pages)), **GitHub** (the source code) and **Sign in**.
-- **Get started, it's free** opens [sign-up](#12-creating-an-account); **Sign in** opens the [sign-in form](#13-signing-in-and-out).
+- **Get started, it's free** opens [sign-up](#12-creating-an-account); **Sign in** opens the [sign-in form](#13-signing-in-and-out). Under them, a reminder that there's no password: you continue with Google or a code we email you.
 - **A working preview of Today.** Below the buttons is a small, live copy of the Today list ("Go on, tick something off."). You can tick its tasks to get a feel for the app; nothing you do there is saved.
 - Further down: a tour of the main features, and a footer with **What's new**, the **Privacy Policy**, the **Terms of Service** and the source code.
 
