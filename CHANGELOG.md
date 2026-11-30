@@ -2,6 +2,11 @@
 
 Versions are `MAJOR.MINOR.PATCH`: a new major (v1, v2) for big upgrades, minor (1.1.0) for features and bug fixes, patch (1.0.1) for small changes. This file is shown at [/changelog](https://mythings.dynocoder.com/changelog); `pnpm release` adds each new entry (see CLAUDE.md).
 
+## Version 2.11.1 — 2026-11-30
+
+- The home page now says there's no password to remember: you continue with Google, or with a code we email you.
+- Signing in with Google shows the mythings logo.
+
 ## Version 2.11.0 — 2026-11-29
 
 Sign in with Google, and goodbye to passwords.
