@@ -5,17 +5,20 @@ import { MAX_CODE_ATTEMPTS, newCode } from "../../worker/email-signin";
 import app from "../../worker/index";
 import {
 	api,
+	cookieFrom,
 	emailCode,
 	emailLinkToken,
 	emailSignup,
+	finishSignup,
 	mailTo,
+	SIGNUP_COOKIE,
 	sessionCookie,
 	skipEmailCooldown,
 	startEmail,
 	uniqueEmail,
 } from "./helpers";
 
-type Verified = { user: Me; created: boolean };
+type Verified = { user: Me };
 
 const verify = (body: object, cookie?: string) =>
 	api("/auth/email/verify", { method: "POST", body, cookie });
@@ -34,13 +37,15 @@ describe("email sign-in", () => {
 			expect(Object.keys(await res.json())).toEqual(["challengeId"]);
 		}
 		const [signIn] = await mailTo(existing);
-		expect(signIn?.subject).toMatch(/^\d{6} is your mythings sign-in code$/);
 		const [finish] = await mailTo(fresh);
-		expect(finish?.subject).toMatch(/to finish signing up/);
 		for (const mail of [signIn, finish]) {
+			// The same subject either way, so a glance at the inbox doesn't tell.
+			expect(mail?.subject).toMatch(/^\d{6} is your mythings code$/);
 			expect(mail?.text).toContain("/email-sign-in?token=");
-			expect(mail?.text).toMatch(/enter this code: \d{6}/);
+			expect(mail?.text).toMatch(/code: \d{6}/);
 		}
+		expect(signIn?.text).toContain("Sign in to mythings");
+		expect(finish?.text).toContain("Create your account");
 	});
 
 	it("signs in to an existing account with the code, without creating another", async () => {
@@ -51,14 +56,13 @@ describe("email sign-in", () => {
 		const res = await verify({ challengeId, code: await emailCode(email) });
 		expect(res.status).toBe(200);
 		const body = (await res.json()) as Verified;
-		expect(body.created).toBe(false);
 		expect(body.user.id).toBe(id);
 		expect((await api("/me", { cookie: sessionCookie(res) })).status).toBe(200);
 	});
 
 	it("signs in with the link, which opening the page doesn't use up", async () => {
 		const email = uniqueEmail();
-		await startEmail(email, { name: "Grace" });
+		await startEmail(email);
 		const token = await emailLinkToken(email);
 		for (let i = 0; i < 2; i++) {
 			const link = await api("/auth/email/link", {
@@ -68,8 +72,8 @@ describe("email sign-in", () => {
 			expect(await link.json()).toEqual({ email });
 		}
 		const res = await verify({ token });
-		expect(res.status).toBe(201);
-		expect(((await res.json()) as Verified).user.name).toBe("Grace");
+		expect(res.status).toBe(200);
+		expect(await res.json()).toEqual({ needsName: true, email });
 
 		const again = await verify({ token });
 		expect(again.status).toBe(400);
@@ -81,7 +85,7 @@ describe("email sign-in", () => {
 		const challengeId = await startEmail(email);
 		const code = await emailCode(email);
 		const token = await emailLinkToken(email);
-		expect((await verify({ challengeId, code })).status).toBe(201);
+		expect((await verify({ challengeId, code })).status).toBe(200);
 		expect((await verify({ token })).status).toBe(400);
 		expect((await verify({ challengeId, code })).status).toBe(400);
 	});
@@ -121,7 +125,7 @@ describe("email sign-in", () => {
 		expect(
 			(await verify({ challengeId: second, code: await emailCode(email) }))
 				.status,
-		).toBe(201);
+		).toBe(200);
 	});
 
 	it("expires codes and links", async () => {
@@ -192,7 +196,7 @@ describe("email sign-in", () => {
 		);
 		expect(res.status).toBe(202);
 		const [mail] = await mailTo(email);
-		expect(mail?.subject).toBe("No mythings account for this email");
+		expect(mail?.subject).toBe("There's no mythings account for this email");
 		expect(mail?.text).not.toMatch(/\d{6}/);
 	});
 });
@@ -200,5 +204,76 @@ describe("email sign-in", () => {
 describe("codes", () => {
 	it("are six digits", () => {
 		for (let i = 0; i < 200; i++) expect(newCode()).toMatch(/^\d{6}$/);
+	});
+});
+
+describe("the name step for someone new", () => {
+	async function verified(email = uniqueEmail()) {
+		const challengeId = await startEmail(email);
+		const res = await verify({ challengeId, code: await emailCode(email) });
+		expect(res.status).toBe(200);
+		return { email, signup: cookieFrom(res, SIGNUP_COOKIE), res };
+	}
+
+	it("makes no account until a name is given, and doesn't sign in yet", async () => {
+		const { email, res } = await verified();
+		expect(res.headers.get("set-cookie")).not.toMatch(/mt_session=[^;]/);
+		const users = await env.DB.prepare("SELECT 1 FROM users WHERE email = ?")
+			.bind(email)
+			.first();
+		expect(users).toBeNull();
+	});
+
+	it("shows whose sign-up it is, then needs a name", async () => {
+		const { email, signup } = await verified();
+		const pending = await api("/auth/signup", { cookie: signup });
+		expect(await pending.json()).toEqual({
+			email,
+			nameHint: null,
+			google: false,
+		});
+		const blank = await finishSignup(signup, "   ");
+		expect(blank.status).toBe(400);
+		const done = await finishSignup(signup, " Ada Lovelace ");
+		expect(done.status).toBe(201);
+		const body = (await done.json()) as Verified;
+		expect(body.user).toMatchObject({ email, name: "Ada Lovelace" });
+		expect((await api("/me", { cookie: sessionCookie(done) })).status).toBe(
+			200,
+		);
+		// Used up.
+		expect((await finishSignup(signup, "Again")).status).toBe(404);
+	});
+
+	it("needs the cookie from the browser that verified, and expires", async () => {
+		expect((await finishSignup("__Host-mt_signup=nope", "Ada")).status).toBe(
+			404,
+		);
+		const { signup } = await verified();
+		await env.DB.prepare("UPDATE signup_tickets SET expires_at = ?")
+			.bind(Date.now() - 1)
+			.run();
+		const late = await finishSignup(signup, "Ada");
+		expect(late.status).toBe(404);
+		expect(await late.json()).toEqual({ error: "signup_expired" });
+	});
+
+	it("can be abandoned with Start over", async () => {
+		const { signup } = await verified();
+		expect(
+			(await api("/auth/signup", { method: "DELETE", cookie: signup })).status,
+		).toBe(200);
+		expect((await finishSignup(signup, "Ada")).status).toBe(404);
+	});
+
+	it("keeps only a hash of the sign-up's token", async () => {
+		const { signup } = await verified();
+		const token = signup.split("=")[1] ?? "";
+		const raw = await env.DB.prepare(
+			"SELECT 1 FROM signup_tickets WHERE token_hash = ?",
+		)
+			.bind(token)
+			.first();
+		expect(raw).toBeNull();
 	});
 });

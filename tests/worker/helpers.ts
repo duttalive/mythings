@@ -68,9 +68,7 @@ async function latestMail(email: string): Promise<SentMail> {
 
 /** The code in the newest sign-in email to an address. */
 export async function emailCode(email: string): Promise<string> {
-	const code = (await latestMail(email)).text.match(
-		/enter this code: (\d{6})/,
-	)?.[1];
+	const code = (await latestMail(email)).text.match(/code: (\d{6})/)?.[1];
 	expect(code).toBeTruthy();
 	return code as string;
 }
@@ -114,13 +112,37 @@ export async function signup(email = uniqueEmail(), name = "Test User") {
 	return emailSignup(email, name);
 }
 
-/** Makes an account by email. */
+/** `name=value` of a cookie a response sets (any cookie, by name). */
+export function cookieFrom(res: Response, name: string): string {
+	const all = res.headers.getSetCookie();
+	const value = all
+		.map((c) => c.match(new RegExp(`^${name}=([^;]*)`))?.[1])
+		.find((v) => v);
+	expect(value, `${name} in ${all.join(" | ")}`).toBeTruthy();
+	return `${name}=${value}`;
+}
+
+export const SIGNUP_COOKIE = "__Host-mt_signup";
+
+/** The last step of signing up: the name, sent with the pending sign-up's cookie. */
+export function finishSignup(signupCookie: string, name = "Test User") {
+	return api("/auth/signup", {
+		method: "POST",
+		body: { name },
+		cookie: signupCookie,
+	});
+}
+
+/** Makes an account by email: the code, then the name. */
 export async function emailSignup(email = uniqueEmail(), name = "Test User") {
-	const challengeId = await startEmail(email, { name });
-	const res = await api("/auth/email/verify", {
+	const challengeId = await startEmail(email);
+	const verified = await api("/auth/email/verify", {
 		method: "POST",
 		body: { challengeId, code: await emailCode(email) },
 	});
+	expect(verified.status).toBe(200);
+	expect(await verified.clone().json()).toEqual({ needsName: true, email });
+	const res = await finishSignup(cookieFrom(verified, SIGNUP_COOKIE), name);
 	expect(res.status).toBe(201);
 	return { res, email, cookie: sessionCookie(res) };
 }

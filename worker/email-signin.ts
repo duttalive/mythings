@@ -9,7 +9,7 @@ import {
 	emailStartSchema,
 	emailVerifySchema,
 } from "../shared/schema";
-import { findOrCreateUser } from "./accounts";
+import { findUserByEmail } from "./accounts";
 import { clientIp, limit, limitAddress } from "./auth";
 import { randomToken, sha256Hex } from "./crypto";
 import { ApiError, readJson } from "./http";
@@ -22,6 +22,7 @@ import {
 	signInMail,
 } from "./mail";
 import { createSession, endThisSession } from "./session";
+import { holdSignup } from "./signup";
 import { type AppEnv, toMe } from "./types";
 
 type Env = AppEnv["Bindings"];
@@ -171,8 +172,9 @@ async function checkCode(
 }
 
 /**
- * Signs in with the link's token or the typed code, creating the account if
- * the address has none (while sign-ups are open). Signed in already, this
+ * Signs in with the link's token or the typed code. For an address with no
+ * account (while sign-ups are open), answers `needsName` and holds the
+ * sign-up until a name is given (worker/signup.ts). Signed in already, this
  * replaces that session with a new one, which counts as signing in again
  * for changes that need a recent sign-in.
  */
@@ -194,13 +196,20 @@ emailSignIn.post("/verify", async (c) => {
 	if (claimed.meta.changes !== 1)
 		throw new ApiError(400, "token" in body ? "link_expired" : "code_expired");
 
-	const { user, created } = await findOrCreateUser(c.env, {
-		email: challenge.email,
-		name: challenge.name,
-		tz: challenge.tz,
-	});
+	const user = await findUserByEmail(c.env, challenge.email);
+	if (!user) {
+		// Someone new: their account is made once they give a name (worker/signup.ts).
+		if (c.env.SIGNUPS_OPEN !== "true")
+			throw new ApiError(403, "signups_closed");
+		await holdSignup(c, {
+			email: challenge.email,
+			nameHint: challenge.name,
+			tz: challenge.tz,
+		});
+		return c.json({ needsName: true, email: challenge.email });
+	}
 
 	await endThisSession(c);
 	await createSession(c, user.id);
-	return c.json({ user: toMe(user), created }, created ? 201 : 200);
+	return c.json({ user: toMe(user) });
 });

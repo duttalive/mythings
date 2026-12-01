@@ -92,8 +92,8 @@ export function ConfirmByEmail({
 		setBusy(true);
 		setError(null);
 		try {
-			const { user: me } = await verifyEmailSignIn({ challengeId, code });
-			updateUser(me);
+			const result = await verifyEmailSignIn({ challengeId, code });
+			if ("user" in result) updateUser(result.user);
 		} catch (err) {
 			setError(messageFor(err));
 			setBusy(false);

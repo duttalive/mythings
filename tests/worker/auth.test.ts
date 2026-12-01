@@ -1,7 +1,16 @@
 import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { sha256Hex } from "../../worker/crypto";
-import { api, emailCode, sessionCookie, signup, uniqueEmail } from "./helpers";
+import {
+	api,
+	cookieFrom,
+	emailCode,
+	finishSignup,
+	SIGNUP_COOKIE,
+	sessionCookie,
+	signup,
+	uniqueEmail,
+} from "./helpers";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -18,7 +27,6 @@ describe("signup", () => {
 		const started = await api("/auth/email/start", {
 			method: "POST",
 			body: {
-				name: "  Ada Lovelace ",
 				email: `  ${email.toUpperCase()} `,
 				tz: "Australia/Sydney",
 			},
@@ -26,10 +34,15 @@ describe("signup", () => {
 		expect(started.status).toBe(202);
 		const { challengeId } = await started.json<{ challengeId: string }>();
 		expect(started.headers.get("set-cookie")).toBeNull();
-		const res = await api("/auth/email/verify", {
+		const verified = await api("/auth/email/verify", {
 			method: "POST",
 			body: { challengeId, code: await emailCode(email) },
 		});
+		expect(verified.status).toBe(200);
+		const res = await finishSignup(
+			cookieFrom(verified, SIGNUP_COOKIE),
+			"  Ada Lovelace ",
+		);
 		expect(res.status).toBe(201);
 		const body = await res.json<{ user: object; created: boolean }>();
 		expect(body).toEqual({
@@ -44,7 +57,8 @@ describe("signup", () => {
 			},
 		});
 
-		const setCookie = res.headers.get("set-cookie") ?? "";
+		const setCookie =
+			res.headers.getSetCookie().find((c) => c.startsWith("mt_session=")) ?? "";
 		expect(setCookie).toMatch(/HttpOnly/i);
 		expect(setCookie).toMatch(/Secure/i);
 		expect(setCookie).toMatch(/SameSite=Lax/i);

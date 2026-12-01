@@ -130,45 +130,43 @@ test("guide screenshots", async ({ page, browser }) => {
 
 	await page.goto("/login");
 	await expect(
-		page.getByRole("heading", { name: "Sign in to mythings" }),
+		page.getByRole("heading", { name: "Welcome to mythings" }),
 	).toBeVisible();
 	await shot(page, "login");
 
-	// A new address signing in: the account is made and asks for a name.
-	const newcomer = await browser.newContext({
+	// Someone new through Google: the name step, filled in from Google.
+	const googler = await browser.newContext({
 		baseURL: "http://localhost:4175",
 		viewport: { width: 1280, height: 800 },
 		deviceScaleFactor: 2,
 	});
-	const fresh = await newcomer.newPage();
-	const freshEmail = "alex@example.com";
-	await fresh.goto("/login");
-	await fresh.getByLabel("Email").fill(freshEmail);
-	await fresh.getByRole("button", { name: "Continue with email" }).click();
-	await fresh
-		.getByLabel("Code")
-		.fill(await fromMail(fresh, /enter this code: (\d{6})/, freshEmail));
-	await fresh.getByRole("button", { name: "Continue" }).click();
-	await expect(
-		fresh.getByRole("heading", { name: "Welcome to mythings" }),
-	).toBeVisible();
-	await shot(fresh, "signup-name");
-	await newcomer.close();
+	const viaGoogle = await googler.newPage();
+	await viaGoogle.goto("/login");
+	await viaGoogle.getByRole("link", { name: "Continue with Google" }).click();
+	await viaGoogle.getByLabel("Email").fill("alex.kim@gmail.com");
+	await viaGoogle.getByLabel("Name").fill("Alex Kim");
+	await viaGoogle.getByRole("button", { name: "Continue" }).click();
+	await expect(viaGoogle.getByLabel("Your name")).toHaveValue("Alex Kim");
+	await shot(viaGoogle, "signup-google-name");
+	await googler.close();
 
-	await page.goto("/signup");
-	await page.getByLabel("Name").fill("Sam Rivera");
+	// Sam signs up by email: the code, then the name.
 	await page.getByLabel("Email").fill(EMAIL);
-	await shot(page, "signup");
-	await page.getByRole("button", { name: "Create account" }).click();
+	await page.getByRole("button", { name: "Continue with email" }).click();
 	await expect(
-		page.getByRole("heading", { name: "Check your email" }),
+		page.getByRole("heading", { name: "Check your inbox" }),
 	).toBeVisible();
 	await shot(page, "signup-check-email");
-
 	await page
-		.getByLabel("Code")
-		.fill(await fromMail(page, /enter this code: (\d{6})/));
-	await page.getByRole("button", { name: "Continue" }).click();
+		.getByLabel("6-digit code")
+		.fill(await fromMail(page, /code: (\d{6})/));
+	await page.getByRole("button", { name: "Continue", exact: true }).click();
+	await expect(
+		page.getByRole("heading", { name: "What should we call you?" }),
+	).toBeVisible();
+	await page.getByLabel("Your name").fill("Sam Rivera");
+	await shot(page, "signup-name");
+	await page.getByRole("button", { name: "Create my account" }).click();
 	await ready(page);
 	await shot(page, "first-today");
 
@@ -198,12 +196,16 @@ test("guide screenshots", async ({ page, browser }) => {
 	await other.getByLabel("Email").fill(EMAIL);
 	await other.getByRole("button", { name: "Continue with email" }).click();
 	await expect(
-		other.getByRole("heading", { name: "Check your email" }),
+		other.getByRole("heading", { name: "Check your inbox" }),
 	).toBeVisible();
 	await other.goto(await fromMail(other, /\/email-sign-in\?token=[\w-]+/));
-	await expect(other.getByRole("button", { name: "Sign in" })).toBeVisible();
+	const linkButton = other.getByRole("button", {
+		name: "Continue",
+		exact: true,
+	});
+	await expect(linkButton).toBeVisible();
 	await shot(other, "email-link");
-	await other.getByRole("button", { name: "Sign in" }).click();
+	await linkButton.click();
 	await ready(other);
 
 	// --- The lists ---------------------------------------------------------------
@@ -588,10 +590,8 @@ test("guide screenshots", async ({ page, browser }) => {
 		await p.goto("/login");
 		await p.getByLabel("Email").fill(EMAIL);
 		await p.getByRole("button", { name: "Continue with email" }).click();
-		await p
-			.getByLabel("Code")
-			.fill(await fromMail(p, /enter this code: (\d{6})/));
-		await p.getByRole("button", { name: "Continue" }).click();
+		await p.getByLabel("6-digit code").fill(await fromMail(p, /code: (\d{6})/));
+		await p.getByRole("button", { name: "Continue", exact: true }).click();
 		await expect(p.getByTestId("sync-status"))
 			.toHaveText("Synced", { timeout: 15_000 })
 			.catch(() => {});

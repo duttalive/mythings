@@ -6,21 +6,16 @@ import { api } from "../api";
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 /** Emails a link and a code; resolves to the challenge the code belongs to. */
-export async function startEmailSignIn(
-	email: string,
-	name?: string,
-): Promise<string> {
+export async function startEmailSignIn(email: string): Promise<string> {
 	const { challengeId } = await api<{ challengeId: string }>(
 		"/auth/email/start",
-		{
-			method: "POST",
-			body: { email, tz: timeZone(), ...(name?.trim() && { name }) },
-		},
+		{ method: "POST", body: { email, tz: timeZone() } },
 	);
 	return challengeId;
 }
 
-export type SignedIn = { user: Me; created: boolean };
+/** Signed in, or (someone new) asked for a name before the account is made. */
+export type SignedIn = { user: Me } | { needsName: true; email: string };
 
 /** Signs in with the code typed in (or the emailed link's token). */
 export function verifyEmailSignIn(

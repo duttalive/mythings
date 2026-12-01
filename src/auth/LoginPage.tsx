@@ -26,21 +26,23 @@ import {
 type Step = "email" | "code";
 
 const MESSAGES: Record<string, string> = {
-	too_many_attempts: "Too many attempts. Wait a minute and try again.",
+	too_many_attempts: "Too many tries. Wait a minute, then try again.",
 	too_many_emails:
-		"We've sent several emails to this address today. Check your spam folder, or try again tomorrow.",
-	signups_closed: "Sign-ups are closed on this server.",
-	wrong_code: "That code isn't right. Check the email and try again.",
-	code_expired:
-		"This code has expired or was tried too many times. Send a new one.",
+		"We've emailed this address a lot today. Check your spam folder, or try again tomorrow.",
+	signups_closed: "This server isn't taking new accounts right now.",
+	wrong_code: "That code doesn't match. Check the email and try again.",
+	code_expired: "That code has expired. Send yourself a new one.",
 	link_expired:
-		"This link has expired or was already used. Sign in again to get a new one.",
+		"This link has expired or has already been used. Head back to sign in and we'll send a fresh one.",
+	signup_expired:
+		"Your sign-up timed out before it was finished. Start again and it'll only take a moment.",
 	email_failed: "We couldn't send the email just now. Please try again.",
 	google_failed:
-		"Signing in with Google didn't work. Please try again, or use your email.",
-	google_cancelled: "Google sign-in was cancelled.",
+		"We couldn't sign you in with Google. Try again, or continue with email.",
+	google_cancelled:
+		"Google sign-in was cancelled. Pick another way to continue.",
 	google_email_in_use:
-		"There's already a mythings account with this email. Sign in with an emailed code, then connect Google in Settings → Account.",
+		"This email already has a mythings account. Continue with email to sign in, then connect Google in Settings → Account.",
 };
 
 const FIELD_MESSAGES: Record<string, string> = {
@@ -62,15 +64,15 @@ export function messageFor(err: unknown): string {
 
 const inputClass = largeInputClass;
 
-/** Seconds before "send it again" works. */
+/** Seconds before "send a new code" works. */
 const RESEND_COOLDOWN_S = 60;
 
-/** "By continuing you agree to…", under the buttons that can create an account. */
+/** "By continuing, you agree to…", under anything that can create an account. */
 export function AgreementLine() {
 	const link = `underline underline-offset-2 transition-colors duration-150 hover:text-[var(--fg)] rounded ${focusRing}`;
 	return (
 		<p className="text-center text-xs text-[var(--fg-muted)]">
-			By continuing you agree to the{" "}
+			By continuing, you agree to our{" "}
 			<a href="/terms" className={link}>
 				Terms of Service
 			</a>{" "}
@@ -122,24 +124,52 @@ export function AuthScreen({
 }
 
 /**
- * After an email sign-in: a new account without a name is asked for one
- * before going in. Everyone else goes straight in.
+ * After the emailed code or link: someone with an account goes straight in;
+ * someone new is asked their name, and only then is the account made.
  */
-export function useFinishSignIn(onSignedIn: (user: Me) => void) {
-	const [newUser, setNewUser] = useState<Me | null>(null);
-	const finish = ({ user, created }: SignedIn) => {
-		if (created && !user.name) setNewUser(user);
-		else onSignedIn(user);
+export function useFinishSignIn(
+	onSignedIn: (user: Me) => void,
+	/** "Start over" on the name step: back to the start. */
+	onStartOver?: () => void,
+) {
+	const [newcomer, setNewcomer] = useState<string | null>(null);
+	const finish = (result: SignedIn) => {
+		if ("needsName" in result) setNewcomer(result.email);
+		else onSignedIn(result.user);
 	};
-	const nameStep = newUser && <NameStep user={newUser} onDone={onSignedIn} />;
+	const nameStep = newcomer && (
+		<NameStep
+			email={newcomer}
+			onDone={onSignedIn}
+			onStartOver={() => {
+				setNewcomer(null);
+				onStartOver?.();
+			}}
+		/>
+	);
 	return { finish, nameStep };
 }
 
-function NameStep({ user, onDone }: { user: Me; onDone: (user: Me) => void }) {
-	const [name, setName] = useState("");
+/**
+ * The last step of signing up: a name is required before the account is
+ * made. From Google, `nameHint` fills it in to confirm or change.
+ */
+export function NameStep({
+	email,
+	nameHint,
+	onDone,
+	onStartOver,
+}: {
+	email: string;
+	nameHint?: string | null;
+	onDone: (user: Me) => void;
+	onStartOver: () => void;
+}) {
+	const [name, setName] = useState(nameHint ?? "");
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const id = useId();
+	const hintId = useId();
 	const errorId = useId();
 
 	async function submit(e: FormEvent) {
@@ -147,27 +177,36 @@ function NameStep({ user, onDone }: { user: Me; onDone: (user: Me) => void }) {
 		setBusy(true);
 		setError(null);
 		try {
-			onDone(await api<Me>("/me", { method: "PATCH", body: { name } }));
+			const { user } = await api<{ user: Me }>("/auth/signup", {
+				method: "POST",
+				body: { name },
+			});
+			onDone(user);
 		} catch (err) {
 			setError(messageFor(err));
 			setBusy(false);
 		}
 	}
 
+	async function startOver() {
+		await api("/auth/signup", { method: "DELETE" }).catch(() => {});
+		onStartOver();
+	}
+
 	return (
 		<AuthScreen
-			title="Welcome to mythings"
+			title="What should we call you?"
 			intro={
 				<>
-					Your account for{" "}
-					<strong className="text-[var(--fg)]">{user.email}</strong> is ready.
+					One last step to create your account for{" "}
+					<strong className="text-[var(--fg)]">{email}</strong>.
 				</>
 			}
 		>
 			<form onSubmit={submit} className="mt-8 flex flex-col gap-4" noValidate>
 				<div className="flex flex-col gap-1.5">
 					<label htmlFor={id} className="text-sm font-medium">
-						What should we call you?
+						Your name
 					</label>
 					<input
 						id={id}
@@ -178,9 +217,13 @@ function NameStep({ user, onDone }: { user: Me; onDone: (user: Me) => void }) {
 						maxLength={100}
 						value={name}
 						onChange={(e) => setName(e.target.value)}
-						aria-describedby={error ? errorId : undefined}
+						aria-describedby={error ? `${hintId} ${errorId}` : hintId}
 						className={inputClass}
 					/>
+					<p id={hintId} className="text-xs text-[var(--fg-muted)]">
+						This is how mythings will greet you. You can change it anytime in
+						Settings.
+					</p>
 				</div>
 				{error && (
 					<p id={errorId} role="alert" className={errorClass}>
@@ -193,9 +236,20 @@ function NameStep({ user, onDone }: { user: Me; onDone: (user: Me) => void }) {
 					aria-busy={busy}
 					className={largeButtonClass}
 				>
-					{busy ? "Saving…" : "Continue"}
+					{busy ? "Creating your account…" : "Create my account"}
 				</button>
+				<AgreementLine />
 			</form>
+			<p className="mt-6 text-center text-sm text-[var(--fg-muted)]">
+				Not you?{" "}
+				<button
+					type="button"
+					onClick={() => void startOver()}
+					className={standaloneLinkClass}
+				>
+					Start over
+				</button>
+			</p>
 		</AuthScreen>
 	);
 }
@@ -248,7 +302,7 @@ function CodeStep({
 		try {
 			await onResend();
 			setCode("");
-			setNotice("A new email is on its way. Only the newest code works.");
+			setNotice("New code sent. Only the newest one works.");
 		} catch (err) {
 			setError(messageFor(err));
 		}
@@ -256,19 +310,19 @@ function CodeStep({
 
 	return (
 		<AuthScreen
-			title="Check your email"
+			title="Check your inbox"
 			intro={
 				<>
-					We sent a sign-in link and a 6-digit code to{" "}
-					<strong className="text-[var(--fg)]">{email}</strong>. Open the link,
-					or enter the code here.
+					We sent a 6-digit code to{" "}
+					<strong className="text-[var(--fg)]">{email}</strong>. Enter it below,
+					or use the button in the email.
 				</>
 			}
 		>
 			<form onSubmit={submit} className="mt-8 flex flex-col gap-4" noValidate>
 				<div className="flex flex-col gap-1.5">
 					<label htmlFor={codeId} className="text-sm font-medium">
-						Code
+						6-digit code
 					</label>
 					<input
 						id={codeId}
@@ -298,18 +352,18 @@ function CodeStep({
 					aria-busy={busy}
 					className={largeButtonClass}
 				>
-					{busy ? "Signing in…" : "Continue"}
+					{busy ? "Checking…" : "Continue"}
 				</button>
 			</form>
 			<p className="mt-6 text-center text-sm text-[var(--fg-muted)]">
-				No email? Check spam, or{" "}
+				Didn't get it? Check your spam folder, or{" "}
 				<button
 					type="button"
 					onClick={resend}
 					disabled={cooldown > 0}
 					className={`${standaloneLinkClass} disabled:cursor-default disabled:text-[var(--fg-muted)] disabled:no-underline`}
 				>
-					{cooldown > 0 ? `resend in ${cooldown}s` : "send it again"}
+					{cooldown > 0 ? `send a new code in ${cooldown}s` : "send a new code"}
 				</button>
 				.
 			</p>
@@ -379,42 +433,42 @@ function useReturnedError(): string | null {
 	return code ? (MESSAGES[code] ?? MESSAGES.google_failed ?? null) : null;
 }
 
+/**
+ * The one way in, at /login and /signup alike: Continue with Google, or an
+ * emailed code. Whether it signs in or signs up is worked out afterwards.
+ */
 export function LoginPage({
-	initialMode = "login",
 	onSignedIn,
 	onHome,
 }: {
-	initialMode?: "login" | "signup";
 	onSignedIn: (user: Me) => void;
 	/** Back to the public home page (from the logo). */
 	onHome?: () => void;
 }) {
-	const [signup, setSignup] = useState(initialMode === "signup");
 	const [step, setStep] = useState<Step>("email");
-	const [signupsOpen, setSignupsOpen] = useState(false);
 	const [google, setGoogle] = useState(false);
-	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
 	const [challengeId, setChallengeId] = useState<string | null>(null);
 	const returned = useReturnedError();
 	const [error, setError] = useState<string | null>(returned);
 	const [busy, setBusy] = useState(false);
-	const { finish, nameStep } = useFinishSignIn(onSignedIn);
-	const nameId = useId();
+	const { finish, nameStep } = useFinishSignIn(onSignedIn, () => {
+		setStep("email");
+		setEmail("");
+		setChallengeId(null);
+		setError(null);
+	});
 	const emailId = useId();
 	const errorId = useId();
 
 	useEffect(() => {
-		api<{ signupsOpen: boolean; providers?: string[] }>("/auth/config")
-			.then((c) => {
-				setSignupsOpen(c.signupsOpen);
-				setGoogle(c.providers?.includes("google") === true);
-			})
+		api<{ providers?: string[] }>("/auth/config")
+			.then((c) => setGoogle(c.providers?.includes("google") === true))
 			.catch(() => {});
 	}, []);
 
 	const sendEmail = async () => {
-		setChallengeId(await startEmailSignIn(email, signup ? name : undefined));
+		setChallengeId(await startEmailSignIn(email));
 	};
 
 	async function submit(e: FormEvent) {
@@ -430,12 +484,6 @@ export function LoginPage({
 		setBusy(false);
 	}
 
-	const go = (next: Step, asSignup = signup) => {
-		setStep(next);
-		setSignup(asSignup);
-		setError(null);
-	};
-
 	if (nameStep) return nameStep;
 	if (step === "code" && challengeId)
 		return (
@@ -443,19 +491,18 @@ export function LoginPage({
 				email={email}
 				challengeId={challengeId}
 				onResend={sendEmail}
-				onBack={() => go("email")}
+				onBack={() => {
+					setStep("email");
+					setError(null);
+				}}
 				onSignedIn={finish}
 			/>
 		);
 
 	return (
 		<AuthScreen
-			title={signup ? "Create your account" : "Sign in to mythings"}
-			intro={
-				signup
-					? "Free. Your tasks sync across all your devices and work offline."
-					: "No password needed: continue with Google, or we'll email you a link and a code."
-			}
+			title="Welcome to mythings"
+			intro="Sign in or create your free account. No password needed."
 			onHome={onHome}
 		>
 			{google && (
@@ -476,22 +523,6 @@ export function LoginPage({
 				className={`${google ? "mt-4" : "mt-8"} flex flex-col gap-4`}
 				noValidate
 			>
-				{signup && (
-					<div className="flex flex-col gap-1.5">
-						<label htmlFor={nameId} className="text-sm font-medium">
-							Name
-						</label>
-						<input
-							id={nameId}
-							autoComplete="name"
-							maxLength={100}
-							value={name}
-							onChange={(e) => setName(e.target.value)}
-							aria-describedby={error ? errorId : undefined}
-							className={inputClass}
-						/>
-					</div>
-				)}
 				<div className="flex flex-col gap-1.5">
 					<label htmlFor={emailId} className="text-sm font-medium">
 						Email
@@ -500,6 +531,7 @@ export function LoginPage({
 						id={emailId}
 						type="email"
 						autoComplete="email"
+						placeholder="you@example.com"
 						required
 						value={email}
 						onChange={(e) => setEmail(e.target.value)}
@@ -520,27 +552,10 @@ export function LoginPage({
 					aria-busy={busy}
 					className={`mt-2 ${largeButtonClass}`}
 				>
-					{busy
-						? "Sending…"
-						: signup
-							? "Create account"
-							: "Continue with email"}
+					{busy ? "Sending your code…" : "Continue with email"}
 				</button>
-				{(signup || signupsOpen) && <AgreementLine />}
+				<AgreementLine />
 			</form>
-
-			{(signup || signupsOpen) && (
-				<p className="mt-6 text-center text-sm text-[var(--fg-muted)]">
-					{signup ? "Already have an account?" : "New here?"}{" "}
-					<button
-						type="button"
-						onClick={() => go("email", !signup)}
-						className={standaloneLinkClass}
-					>
-						{signup ? "Sign in" : "Create an account"}
-					</button>
-				</p>
-			)}
 		</AuthScreen>
 	);
 }

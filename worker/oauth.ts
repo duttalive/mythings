@@ -6,7 +6,7 @@
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { jwtVerify } from "jose";
-import { findOrCreateUser, findUserByEmail } from "./accounts";
+import { findUserByEmail } from "./accounts";
 import { requireUser } from "./auth";
 import { randomToken, toBase64Url } from "./crypto";
 import { googleProvider, type Provider } from "./google";
@@ -17,6 +17,7 @@ import {
 	getSessionUser,
 	requireRecentSignIn,
 } from "./session";
+import { holdSignup } from "./signup";
 import type { AppEnv, UserRow } from "./types";
 
 type Env = AppEnv["Bindings"];
@@ -264,18 +265,21 @@ oauth.get("/oauth/google/callback", async (c) => {
 		// Otherwise they sign in by email and connect Google in Settings.
 		if (existing && !google.trusted)
 			return back("signin", "google_email_in_use");
-		try {
-			({ user } = await findOrCreateUser(c.env, {
-				email: google.email,
-				name: google.name,
-				tz: flow.tz,
-			}));
-		} catch (err) {
-			if (err instanceof ApiError && err.code === "signups_closed")
+		if (existing) {
+			user = existing;
+			await addIdentity(c.env, user.id, google);
+		} else {
+			// Someone new: the account is made once they confirm a name (worker/signup.ts).
+			if (c.env.SIGNUPS_OPEN !== "true")
 				return back("signin", "signups_closed");
-			throw err;
+			await holdSignup(c, {
+				email: google.email,
+				nameHint: google.name,
+				tz: flow.tz,
+				google: { sub: google.sub, email: google.email },
+			});
+			return c.redirect("/welcome", 303);
 		}
-		await addIdentity(c.env, user.id, google);
 	}
 
 	await endThisSession(c);

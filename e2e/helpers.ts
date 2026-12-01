@@ -25,9 +25,7 @@ async function latestMail(page: Page, email: string): Promise<string> {
 
 /** The code in the newest sign-in email to an address. */
 export async function emailCode(page: Page, email: string): Promise<string> {
-	const code = (await latestMail(page, email)).match(
-		/enter this code: (\d{6})/,
-	)?.[1];
+	const code = (await latestMail(page, email)).match(/code: (\d{6})/)?.[1];
 	expect(code).toBeTruthy();
 	return code as string;
 }
@@ -47,27 +45,28 @@ export async function signInWithCode(page: Page, email: string): Promise<void> {
 	await page.getByLabel("Email").fill(email);
 	await page.getByRole("button", { name: "Continue with email" }).click();
 	await expect(
-		page.getByRole("heading", { name: "Check your email" }),
+		page.getByRole("heading", { name: "Check your inbox" }),
 	).toBeVisible();
-	await page.getByLabel("Code").fill(await emailCode(page, email));
-	await page.getByRole("button", { name: "Continue" }).click();
+	await page.getByLabel("6-digit code").fill(await emailCode(page, email));
+	await page.getByRole("button", { name: "Continue", exact: true }).click();
 }
 
-/** Creates an account from the sign-up page and waits for the app. */
+/** The required name step for someone new, then into the app. */
+export async function giveName(page: Page, name = "E2E Tester") {
+	await expect(
+		page.getByRole("heading", { name: "What should we call you?" }),
+	).toBeVisible();
+	await page.getByLabel("Your name").fill(name);
+	await page.getByRole("button", { name: "Create my account" }).click();
+}
+
+/** Creates an account (email, code, name) and waits for the app. */
 export async function signUp(
 	page: Page,
 	email = uniqueEmail(),
 ): Promise<string> {
-	await page.goto("/today");
-	await page.getByRole("button", { name: "Create an account" }).click();
-	await page.getByLabel("Name").fill("E2E Tester");
-	await page.getByLabel("Email").fill(email);
-	await page.getByRole("button", { name: "Create account" }).click();
-	await expect(
-		page.getByRole("heading", { name: "Check your email" }),
-	).toBeVisible();
-	await page.getByLabel("Code").fill(await emailCode(page, email));
-	await page.getByRole("button", { name: "Continue" }).click();
+	await signInWithCode(page, email);
+	await giveName(page);
 	await expectReady(page);
 	return email;
 }

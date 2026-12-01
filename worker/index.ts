@@ -9,6 +9,7 @@ import { devMail } from "./mail";
 import { me } from "./me";
 import { notifications } from "./notifications";
 import { oauth } from "./oauth";
+import { signup } from "./signup";
 import { sync } from "./sync";
 import { transfer } from "./transfer";
 import type { AppEnv } from "./types";
@@ -60,6 +61,7 @@ app.get("/health", async (c) => {
 });
 
 app.route("/auth/email", emailSignIn);
+app.route("/auth/signup", signup);
 app.route("/auth", oauth);
 app.route("/auth", auth);
 app.route("/me", me);

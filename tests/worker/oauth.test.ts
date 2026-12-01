@@ -7,6 +7,8 @@ import app from "../../worker/index";
 import {
 	api,
 	emailSignup,
+	finishSignup,
+	SIGNUP_COOKIE,
 	sessionCookie,
 	skipEmailCooldown,
 	uniqueEmail,
@@ -73,17 +75,28 @@ async function me(cookie: string): Promise<Me> {
 }
 
 describe("Continue with Google", () => {
-	it("creates an account the first time, then signs in to it again", async () => {
+	it("asks someone new for their name before making the account, then signs in to it again", async () => {
 		const email = `someone-${Date.now()}@gmail.com`;
 		const first = await googleSignIn({ email, name: "Ada Lovelace" });
 		expect(first.status).toBe(303);
-		expect(location(first)).toBe("/today");
-		const user = await me(sessionCookie(first));
-		expect(user).toMatchObject({
+		expect(location(first)).toBe("/welcome");
+		expect(first.headers.get("set-cookie")).not.toMatch(/mt_session=[^;]/);
+		const signup = cookieFrom(first, SIGNUP_COOKIE);
+		const pending = await api("/auth/signup", { cookie: signup });
+		expect(await pending.json()).toEqual({
 			email,
-			name: "Ada Lovelace",
-			tz: "Europe/Berlin",
+			nameHint: "Ada Lovelace",
+			google: true,
 		});
+		const none = await env.DB.prepare("SELECT 1 FROM users WHERE email = ?")
+			.bind(email)
+			.first();
+		expect(none).toBeNull();
+
+		const done = await finishSignup(signup, "Ada");
+		expect(done.status).toBe(201);
+		const user = await me(sessionCookie(done));
+		expect(user).toMatchObject({ email, name: "Ada", tz: "Europe/Berlin" });
 
 		const again = await googleSignIn({ email: email.toUpperCase() });
 		expect(location(again)).toBe("/today");
@@ -143,8 +156,8 @@ describe("Continue with Google", () => {
 		expect(location(await api(callback, { cookie: other }))).toBe(
 			"/login?error=google_failed",
 		);
-		// The right cookie signs in, once: the code is spent after that.
-		expect(location(await api(callback, { cookie: flow }))).toBe("/today");
+		// The right cookie gets through, once: the code is spent after that.
+		expect(location(await api(callback, { cookie: flow }))).toBe("/welcome");
 		expect(location(await api(callback, { cookie: flow }))).toBe(
 			"/login?error=google_failed",
 		);
@@ -218,7 +231,8 @@ describe("connecting Google in Settings", () => {
 
 	it("won't connect a Google account that belongs to another account", async () => {
 		const googleEmail = `taken-${Date.now()}@gmail.com`;
-		await googleSignIn({ email: googleEmail });
+		const first = await googleSignIn({ email: googleEmail });
+		await finishSignup(cookieFrom(first, SIGNUP_COOKIE), "Taken");
 		const { cookie } = await emailSignup();
 		const res = await link(cookie, { email: googleEmail });
 		expect(location(res)).toBe(

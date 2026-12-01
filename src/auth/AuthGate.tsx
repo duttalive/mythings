@@ -17,6 +17,7 @@ import { forgetPushSubscription } from "../push/notifications";
 import { clearCachedUser, loadCachedUser, saveCachedUser } from "./cachedUser";
 import { EmailLinkPage } from "./EmailLinkPage";
 import { LoginPage } from "./LoginPage";
+import { WelcomePage } from "./WelcomePage";
 
 type AuthContextValue = {
 	user: Me;
@@ -42,6 +43,7 @@ const AUTH_PATHS = new Set([
 	"/login",
 	"/signup",
 	"/email-sign-in",
+	"/welcome",
 	"/verify-email",
 	"/reset-password",
 ]);
@@ -154,6 +156,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
 		state.status !== "loading"
 	)
 		return <EmailLinkPage onSignedIn={signIn} />;
+	// So does the name step Google sends someone new to.
+	if (window.location.pathname === "/welcome" && state.status !== "loading")
+		return <WelcomePage onSignedIn={signIn} />;
 	// First visit to the home page: show it straight away instead of a blank
 	// screen while we ask the server (a device that was signed in has a cached user).
 	if (state.status === "loading")
@@ -161,14 +166,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 	if (state.status === "offline") return <OfflineStart onRetry={check} />;
 	if (state.status === "signedOut") {
 		if (path === "/") return <HomePage go={go} />;
-		return (
-			<LoginPage
-				key={path}
-				initialMode={path === "/signup" ? "signup" : "login"}
-				onSignedIn={signIn}
-				onHome={() => go("/")}
-			/>
-		);
+		return <LoginPage key={path} onSignedIn={signIn} onHome={() => go("/")} />;
 	}
 	return (
 		<AuthContext

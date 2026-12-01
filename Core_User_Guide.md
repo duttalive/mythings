@@ -58,35 +58,47 @@ What's on it:
 
 ### 1.2 Creating an account
 
-There's no password to choose: you sign up, and later sign in, with a code or link we email you, or with your Google account ([1.4](#14-signing-in-with-google)).
+There's one way in for everyone, and no password to choose. Whether you're new or coming back, you start on the same **Welcome to mythings** screen; mythings works out the rest.
 
-**Step 1: your name and email**
+**Step 1: Google or your email**
 
-1. Choose **Get started, it's free** on the home page, **Create an account** under the sign-in form, or go to `/signup`.
-2. Enter your **Name** (how mythings should address you) and your **Email**.
-3. Choose **Create account**. By doing so you agree to the Terms of Service and Privacy Policy, which are linked right under the button.
+Choose **Get started, it's free** or **Sign in** on the home page, or go to `/login` or `/signup`: they're the same screen.
 
-![The "Create your account" form with Name and Email fields and a Create account button](docs/guide/signup.jpg)
+![The "Welcome to mythings" screen: "Sign in or create your free account. No password needed." with a "Continue with Google" button, then an Email field and "Continue with email"](docs/guide/login.jpg)
 
-**Step 2: the code or the link**
+- **Continue with Google** signs you up with your Google account ([1.4](#14-signing-in-with-google)).
+- Or enter your **Email** and choose **Continue with email**.
 
-A **Check your email** screen appears, showing the address we wrote to. The email has a **Create my account** button and a 6-digit code; either one works.
+By continuing you agree to the Terms of Service and Privacy Policy, which are linked under the button.
 
-![The "Check your email" screen with a Code field, a Continue button, "resend" and "Use a different email"](docs/guide/signup-check-email.jpg)
+**Step 2: the code**
 
-- **The code:** type it (or paste it) into **Code** and choose **Continue**. Handy when the email is on your phone and you're signing up on a computer.
-- **The link:** opens a page that asks you to confirm with one more button, so nothing happens until you choose it. It works in any browser, not just the one you started in.
-- **No email?** Check your spam folder. After a short wait the screen lets you send it again; only the newest code and link work.
-- **Typed the wrong address?** Choose **Use a different email** to go back to step 1.
+A **Check your inbox** screen shows the address we wrote to. The email has a 6-digit code and a **Create my account** button; either one works.
 
-You're signed in and taken to an empty Today, ready to go:
+![The "Check your inbox" screen with a 6-digit code field, a Continue button, "send a new code" and "Use a different email"](docs/guide/signup-check-email.jpg)
+
+- **The code:** type or paste it into **6-digit code** and choose **Continue**. Handy when the email is on your phone and you're signing up on a computer.
+- **The button in the email:** opens a page that asks you to confirm with **Continue**, so nothing happens until you choose it. It works in any browser, not just the one you started in.
+- **Didn't get it?** Check your spam folder. After a short wait you can **send a new code**; only the newest code and link work.
+- **Typed the wrong address?** Choose **Use a different email**.
+
+**Step 3: your name**
+
+Before your account is made, mythings asks **What should we call you?** A name is required; it's how mythings greets you, and you can change it anytime in Settings.
+
+![The "What should we call you?" screen: "One last step to create your account for sam@example.com", a Your name field filled in with Sam Rivera, and a Create my account button](docs/guide/signup-name.jpg)
+
+Choose **Create my account**, and you're in, on an empty Today:
 
 ![A brand-new account: an empty Today list that says "Nothing planned for today."](docs/guide/first-today.jpg)
+
+- **Not you?** Choose **Start over**: nothing is created, and you're back at the start.
+- If you leave the name step for too long, it times out; just start again.
 
 Good to know:
 
 - Codes and links work once, for a short while. A code also stops working after a few wrong tries; send a new one.
-- If the email already has an account, you're simply signed in to it. The screens look exactly the same either way: mythings never reveals which addresses have accounts.
+- If the email already has an account, the code simply signs you in, with no name step. The screens look the same either way: mythings never reveals which addresses have accounts.
 - If you ask for emails too often, you'll be asked to wait a little before trying again.
 - Never share a code. mythings will never ask you for one.
 
@@ -94,21 +106,14 @@ Good to know:
 
 **Signing in**
 
-Go to `/login` (or choose **Sign in** on the home page). Either choose **Continue with Google** ([1.4](#14-signing-in-with-google)), or enter your **Email** and choose **Continue with email**, then enter the code from the email or open its **Sign in** link, just like when [creating an account](#12-creating-an-account).
+Signing in is the same screen as signing up ([1.2](#12-creating-an-account)): choose **Continue with Google**, or enter your **Email**, choose **Continue with email**, and enter the code or use the button in the email. With an account already, there's no name step: you go straight in.
 
-![The "Sign in to mythings" page with a "Continue with Google" button, then an Email field, "Continue with email" and "Create an account"](docs/guide/login.jpg)
+Opening the button in the email shows whose sign-in it is, with a **Continue** button:
 
-Opening the link shows whose sign-in it is, with a **Sign in** button:
+![The page the button in the email opens: "Welcome to mythings. Continue as sam@example.com." with a Continue button](docs/guide/email-link.jpg)
 
-![The page an emailed link opens: "Sign in to mythings. Continue as sam@example.com." with a Sign in button](docs/guide/email-link.jpg)
-
-- If you sign in with an address that doesn't have an account yet, one is created and you're asked **What should we call you?** first.
-
-  ![The "Welcome to mythings" screen asking "What should we call you?" with a Continue button](docs/guide/signup-name.jpg)
-
-- **New here? Create an account** switches to [sign-up](#12-creating-an-account).
 - After a long time you'll be asked to sign in again, even on a device you use every day.
-- While it's working, the button says what it's doing (**Sending…**, **Signing in…**), and the same goes for unlocking.
+- While it's working, the button says what it's doing (**Sending your code…**, **Checking…**), and the same goes for unlocking.
 - If your account uses [end-to-end encryption](#17-encryption-and-passcode), a new device also asks for your **encryption passphrase** once.
 
 **Signing out**
@@ -119,9 +124,13 @@ To sign out everywhere at once, use **Settings → Account → Sign out everywhe
 
 ### 1.4 Signing in with Google
 
-**Continue with Google** on the sign-in page (and on **Create your account**) signs you in with your Google account; there's nothing else to type. Google asks you to choose an account and to share your name and email address with mythings. That's all mythings gets: your name, your email and an ID for your Google account, never your Google password.
+**Continue with Google** on the **Welcome to mythings** screen signs you in, or up, with your Google account. Google asks you to choose an account and to share your name and email address with mythings. That's all mythings gets: your name, your email and an ID for your Google account, never your Google password.
 
-- **The first time**, a mythings account is made for your Google address, named after your Google profile.
+- **The first time**, mythings asks **What should we call you?**, filled in with the name on your Google account. Keep it or change it, then choose **Create my account**: that's when your account is made.
+
+  ![The "What should we call you?" screen after Continue with Google, with Your name filled in as Alex Kim and a Create my account button](docs/guide/signup-google-name.jpg)
+
+- **Next time**, Continue with Google takes you straight in.
 - **Already have a mythings account with that address?** If it's a Gmail address, or an address your work or school manages with Google, Google signs you in to it. Any other address: sign in with an emailed code first, then connect Google in **Settings → Account** (below). That way nobody can get into an account just by adding its email address to a Google account.
 - **Connect or disconnect Google** in **Settings → Account → Sign in with Google**. **Connect Google…** takes you to Google and back; if you signed in a while ago, you'll first [confirm it's you](#171-end-to-end-encryption) with an emailed code. The Google account can use a different address from your mythings account. **Disconnect** stops it signing you in. Signing in with an emailed code always works either way.
 - A Google account can be connected to only one mythings account.
@@ -1320,7 +1329,7 @@ These work without signing in:
 - **Home** (`/`): what mythings is, with sign-up and sign-in ([1.1](#11-the-home-page)).
 - **What's new** (`/changelog`): every release and what changed, newest first.
 - **Privacy Policy** (`/privacy`) and **Terms of Service** (`/terms`).
-- **Sign in** (`/login`) and **Sign up** (`/signup`).
+- **Sign in** (`/login`) and **Sign up** (`/signup`): the same Welcome to mythings screen.
 
 ---
 

@@ -3,6 +3,7 @@ import {
 	emailCode,
 	emailLink,
 	expectReady,
+	giveName,
 	open,
 	signIn,
 	signInWithCode,
@@ -17,20 +18,20 @@ test("signing in by email: the code, resending, and a different email", async ({
 	await page.context().clearCookies();
 	await page.goto("/today");
 	await expect(
-		page.getByRole("heading", { name: "Sign in to mythings" }),
+		page.getByRole("heading", { name: "Welcome to mythings" }),
 	).toBeVisible();
 	await page.getByLabel("Email").fill(email);
 	await page.getByRole("button", { name: "Continue with email" }).click();
 	await expect(page.getByText(email)).toBeVisible();
 	await expect(
-		page.getByRole("button", { name: /resend in \d+s/ }),
+		page.getByRole("button", { name: /send a new code in \d+s/ }),
 	).toBeDisabled();
 	await page.getByLabel("Code").fill("12345x6");
 	await expect(page.getByLabel("Code")).toHaveValue("123456");
 	const code = await emailCode(page, email);
 	if (code !== "123456") {
-		await page.getByRole("button", { name: "Continue" }).click();
-		await expect(page.getByRole("alert")).toContainText("isn't right");
+		await page.getByRole("button", { name: "Continue", exact: true }).click();
+		await expect(page.getByRole("alert")).toContainText("doesn't match");
 	}
 	await page.getByLabel("Code").fill(code);
 	await page.getByRole("button", { name: "Continue" }).click();
@@ -54,7 +55,7 @@ test("the emailed link signs in only when its button is pressed, once", async ({
 	await other.goto(link);
 	await expect(other.getByText(`Continue as ${email}`)).toBeVisible();
 	await other.reload();
-	await other.getByRole("button", { name: "Sign in" }).click();
+	await other.getByRole("button", { name: "Continue", exact: true }).click();
 	await expectReady(other);
 	await expect(other).toHaveURL(/\/today$/);
 
@@ -87,26 +88,38 @@ test("the changelog is public and the app shows its version", async ({
 	);
 });
 
-test("sign-up asks for a name and email, then a code; no password", async ({
+test("one screen for everyone: someone new gives a name before the account exists", async ({
 	page,
 }) => {
 	const email = uniqueEmail();
-	await page.goto("/signup");
-	await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+	for (const path of ["/signup", "/login"]) {
+		await page.goto(path);
+		await expect(
+			page.getByRole("heading", { name: "Welcome to mythings" }),
+		).toBeVisible();
+		await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
+		await expect(page.getByLabel("Name")).toHaveCount(0);
+		await expect(
+			page.getByRole("link", { name: "Terms of Service" }),
+		).toBeVisible();
+	}
+	await signInWithCode(page, email);
 	await expect(
-		page.getByRole("link", { name: "Privacy Policy" }),
+		page.getByRole("heading", { name: "What should we call you?" }),
 	).toBeVisible();
+	await expect(page.getByText(email)).toBeVisible();
+	const create = page.getByRole("button", { name: "Create my account" });
+	await expect(create).toBeDisabled();
+	await page.getByLabel("Your name").fill("   ");
+	await expect(create).toBeDisabled();
+
+	// Start over: nothing was made, and the same email comes back to the name step.
+	await page.getByRole("button", { name: "Start over" }).click();
 	await expect(
-		page.getByRole("link", { name: "Terms of Service" }),
+		page.getByRole("heading", { name: "Welcome to mythings" }),
 	).toBeVisible();
-	await page.getByLabel("Name").fill("Ada Lovelace");
-	await page.getByLabel("Email").fill(email);
-	await page.getByRole("button", { name: "Create account" }).click();
-	await expect(
-		page.getByRole("heading", { name: "Check your email" }),
-	).toBeVisible();
-	await page.getByLabel("Code").fill(await emailCode(page, email));
-	await page.getByRole("button", { name: "Continue" }).click();
+	await signInWithCode(page, email);
+	await giveName(page, "Ada Lovelace");
 	await expectReady(page);
 	await expect(page).toHaveURL(/\/today$/);
 	await open(page, "/settings");
@@ -114,21 +127,6 @@ test("sign-up asks for a name and email, then a code; no password", async ({
 		"Ada Lovelace",
 	);
 	await expect(page.getByText("Sign in with email")).toBeVisible();
-});
-
-test("signing in with a new email creates the account and asks for a name", async ({
-	page,
-}) => {
-	const email = uniqueEmail();
-	await signInWithCode(page, email);
-	await expect(
-		page.getByRole("heading", { name: "Welcome to mythings" }),
-	).toBeVisible();
-	await page.getByLabel("What should we call you?").fill("Grace");
-	await page.getByRole("button", { name: "Continue" }).click();
-	await expectReady(page);
-	await open(page, "/settings");
-	await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Grace");
 });
 
 test("the name can be changed in Settings", async ({ page }) => {
@@ -184,7 +182,7 @@ test("signing out asks first", async ({ page }) => {
 	await sidebar.getByRole("button", { name: "Sign out" }).click();
 	await dialog.getByRole("button", { name: "Sign out" }).click();
 	await expect(
-		page.getByRole("heading", { name: "Sign in to mythings" }),
+		page.getByRole("heading", { name: "Welcome to mythings" }),
 	).toBeVisible();
 });
 
@@ -198,20 +196,21 @@ async function pickGoogleAccount(page: Page, email: string, name?: string) {
 	await page.getByRole("button", { name: "Continue" }).click();
 }
 
-test("Continue with Google creates the account, then signs in to it", async ({
+test("Continue with Google: someone new confirms their name, then signs straight in next time", async ({
 	page,
 }) => {
 	const email = `e2e-${Date.now()}-${process.pid}@gmail.com`;
 	await page.goto("/login");
-	await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
 	await page.getByRole("link", { name: "Continue with Google" }).click();
 	await pickGoogleAccount(page, email, "Grace Hopper");
+	await expect(page).toHaveURL(/\/welcome$/);
+	await expect(page.getByLabel("Your name")).toHaveValue("Grace Hopper");
+	await page.getByLabel("Your name").fill("Grace");
+	await page.getByRole("button", { name: "Create my account" }).click();
 	await expectReady(page);
 	await expect(page).toHaveURL(/\/today$/);
 	await open(page, "/settings");
-	await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
-		"Grace Hopper",
-	);
+	await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Grace");
 	await expect(page.getByText(`Connected to ${email}.`)).toBeVisible();
 
 	await page.context().clearCookies();
@@ -230,7 +229,7 @@ test("Google won't take over an email account; it's connected from Settings inst
 	await page.getByRole("link", { name: "Continue with Google" }).click();
 	await pickGoogleAccount(page, email);
 	await expect(page.getByRole("alert")).toContainText(
-		"There's already a mythings account with this email",
+		"This email already has a mythings account",
 	);
 
 	await signIn(page, email);
@@ -265,7 +264,7 @@ test("the home page introduces the app and leads to sign-up and sign-in", async 
 		.click();
 	await expect(page).toHaveURL(/\/signup$/);
 	await expect(
-		page.getByRole("heading", { name: "Create your account" }),
+		page.getByRole("heading", { name: "Welcome to mythings" }),
 	).toBeVisible();
 
 	await page.getByRole("link", { name: "mythings home" }).click();
@@ -275,7 +274,7 @@ test("the home page introduces the app and leads to sign-up and sign-in", async 
 		.getByRole("link", { name: "Sign in" })
 		.click();
 	await expect(
-		page.getByRole("heading", { name: "Sign in to mythings" }),
+		page.getByRole("heading", { name: "Welcome to mythings" }),
 	).toBeVisible();
 	await page.goBack();
 	await expect(

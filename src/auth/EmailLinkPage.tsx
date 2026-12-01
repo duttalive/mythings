@@ -30,11 +30,14 @@ export function EmailLinkPage({
 		token ? null : "This link is incomplete. Open it again from the email.",
 	);
 	const [busy, setBusy] = useState(false);
-	const { finish, nameStep } = useFinishSignIn((user) => {
-		// Into the app, without the token in the address bar or history.
-		window.history.replaceState(null, "", "/today");
-		onSignedIn(user);
-	});
+	const { finish, nameStep } = useFinishSignIn(
+		(user) => {
+			// Into the app, without the token in the address bar or history.
+			window.history.replaceState(null, "", "/today");
+			onSignedIn(user);
+		},
+		() => window.location.assign("/login"),
+	);
 
 	useEffect(() => {
 		if (!token) return;
@@ -63,7 +66,7 @@ export function EmailLinkPage({
 	if (nameStep) return nameStep;
 	return (
 		<AuthScreen
-			title="Sign in to mythings"
+			title="Welcome to mythings"
 			intro={
 				email && (
 					<>
@@ -81,7 +84,7 @@ export function EmailLinkPage({
 						aria-busy={busy}
 						className={largeButtonClass}
 					>
-						{busy ? "Signing in…" : "Sign in"}
+						{busy ? "Signing you in…" : "Continue"}
 					</button>
 					<AgreementLine />
 				</div>

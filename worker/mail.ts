@@ -53,59 +53,62 @@ const page = (
 <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px">
 <tr><td>
 <h1 style="margin:0 0 16px;font-size:20px">${heading}</h1>
-<p style="margin:0 0 24px;line-height:1.5">${intro}</p>
-<p style="margin:0 0 24px"><a href="${button.url}" style="display:inline-block;background:#2f63e6;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${button.label}</a></p>
-<p style="margin:0 0 8px;line-height:1.5">Or enter this code where you asked for it:</p>
-<p style="margin:0 0 24px;font-size:28px;font-weight:700;letter-spacing:6px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${code}</p>
+<p style="margin:0 0 20px;line-height:1.5">${intro}</p>
+<p style="margin:0 0 24px;font-size:32px;font-weight:700;letter-spacing:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${code}</p>
+<p style="margin:0 0 28px"><a href="${button.url}" style="display:inline-block;background:#2f63e6;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${button.label}</a></p>
 <p style="margin:0;font-size:13px;color:#5f5f64;line-height:1.5">${footer}</p>
 </td></tr></table></body></html>`;
 
 /**
- * Signing in by email: a link and a code, either of which works once, for
+ * Signing in by email: a code and a link, either of which works once, for
  * 15 minutes (EMAIL_CHALLENGE_TTL_MS).
  */
 export function signInMail(to: string, link: string, code: string): Mail {
+	const intro =
+		"Enter this code to sign in to mythings, or use the button below. It works once and expires in 15 minutes.";
 	const footer =
-		"Never share this code. mythings will never ask you for it. If you didn't try to sign in, ignore this email; nobody can sign in without it.";
+		"Didn't ask for this? You can safely ignore this email: no one can sign in without the code. Never share it. mythings will never ask you for it.";
 	return {
 		to,
-		subject: `${code} is your mythings sign-in code`,
-		text: `Sign in to mythings with this link:
+		subject: `${code} is your mythings code`,
+		text: `Your sign-in code: ${code}
+
+${intro}
+
+Sign in to mythings:
 ${link}
-
-Or enter this code: ${code}
-
-The link and the code work once, for 15 minutes.
 
 ${footer}`,
 		html: page(
-			"Sign in to mythings",
-			"Use the button or the code below to sign in. They work once, for 15 minutes.",
+			"Your sign-in code",
+			intro,
 			code,
-			{ url: escapeHtml(link), label: "Sign in" },
+			{ url: escapeHtml(link), label: "Sign in to mythings" },
 			footer,
 		),
 	};
 }
 
-/** Like signInMail, for an address with no account yet: using it creates one. */
+/** Like signInMail, for an address with no account yet: the person creates one next. */
 export function finishSignupMail(to: string, link: string, code: string): Mail {
+	const intro =
+		"Enter this code to create your free mythings account, or use the button below. It works once and expires in 15 minutes.";
 	const footer =
-		"Never share this code. mythings will never ask you for it. If you didn't try to sign up, ignore this email; no account is created.";
+		"Didn't ask for this? Ignore this email and no account will be made. Never share this code. mythings will never ask you for it.";
 	return {
 		to,
-		subject: `${code} is your code to finish signing up for mythings`,
-		text: `Welcome to mythings! Finish creating your account with this link:
+		subject: `${code} is your mythings code`,
+		text: `Welcome to mythings! Your code: ${code}
+
+${intro}
+
+Create your account:
 ${link}
-
-Or enter this code: ${code}
-
-The link and the code work once, for 15 minutes.
 
 ${footer}`,
 		html: page(
-			"Finish creating your account",
-			"Welcome to mythings! Use the button or the code below to confirm your email and finish creating your account. They work once, for 15 minutes.",
+			"Welcome to mythings",
+			intro,
 			code,
 			{ url: escapeHtml(link), label: "Create my account" },
 			footer,
@@ -118,18 +121,20 @@ ${footer}`,
  * sign-ups are closed, so the answer looks the same either way.
  */
 export function noAccountMail(to: string): Mail {
+	const body =
+		"Someone, hopefully you, tried to sign in to mythings with this address. There's no account for it, and this server isn't taking new sign-ups right now. If you use mythings with another email, sign in with that one.";
 	return {
 		to,
-		subject: "No mythings account for this email",
-		text: `Someone (hopefully you) tried to sign in to mythings with this email, but there's no account for it, and this server isn't taking new sign-ups.
+		subject: "There's no mythings account for this email",
+		text: `${body}
 
-If you have an account under a different email, sign in with that one. If this wasn't you, ignore this email.`,
+If this wasn't you, you can ignore this email.`,
 		html: `<!doctype html><html><body style="margin:0;padding:24px;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1d1d1f">
 <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px">
 <tr><td>
-<h1 style="margin:0 0 16px;font-size:20px">No account for this email</h1>
-<p style="margin:0 0 24px;line-height:1.5">Someone (hopefully you) tried to sign in to mythings with this email, but there's no account for it, and this server isn't taking new sign-ups. If you have an account under a different email, sign in with that one.</p>
-<p style="margin:0;font-size:13px;color:#5f5f64;line-height:1.5">If this wasn't you, ignore this email.</p>
+<h1 style="margin:0 0 16px;font-size:20px">There's no account for this email</h1>
+<p style="margin:0 0 24px;line-height:1.5">${body}</p>
+<p style="margin:0;font-size:13px;color:#5f5f64;line-height:1.5">If this wasn't you, you can ignore this email.</p>
 </td></tr></table></body></html>`,
 	};
 }
