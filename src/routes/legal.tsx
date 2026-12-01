@@ -9,7 +9,7 @@ import { BUSINESS, BUSINESS_LINE } from "../lib/business";
 
 export const LEGAL_CONTACT = "dutta@dynocoder.com";
 /** When the policies last changed. Update it with any change to their text. */
-export const LEGAL_UPDATED = "2026-11-30";
+export const LEGAL_UPDATED = "2026-12-01";
 
 const updated = new Date(`${LEGAL_UPDATED}T12:00:00Z`).toLocaleDateString(
 	undefined,
@@ -182,8 +182,15 @@ export function PrivacyPage() {
 				<li>
 					<strong>Sign-in codes and links:</strong> while an emailed code and
 					link are waiting to be used, hashes of them, their expiry, the email
-					they were sent to, and for a sign-up the name and time zone you
-					entered. They expire shortly after they're sent.
+					they were sent to and your time zone. They expire shortly after
+					they're sent.
+				</li>
+				<li>
+					<strong>Unfinished sign-ups:</strong> if you're new, between
+					confirming your email (or Google account) and choosing your name, we
+					keep that email, your time zone and, from Google, the name it
+					suggests. It's deleted when you create your account or start over, and
+					expires soon after if you don't.
 				</li>
 				<li>
 					<strong>Reminders:</strong> if you turn on notifications, the push

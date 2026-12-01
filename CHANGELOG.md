@@ -2,6 +2,15 @@
 
 Versions are `MAJOR.MINOR.PATCH`: a new major (v1, v2) for big upgrades, minor (1.1.0) for features and bug fixes, patch (1.0.1) for small changes. This file is shown at [/changelog](https://mythings.dynocoder.com/changelog); `pnpm release` adds each new entry (see CLAUDE.md).
 
+## Version 2.12.0 — 2026-12-01
+
+One way in for everyone.
+
+- **One sign-in screen.** Signing in and signing up now start on the same Welcome to mythings screen: Continue with Google, or enter your email and we'll send you a code. There's nothing to choose between, and no password.
+- **Your name, before your account.** If you're new, mythings asks what to call you before your account is created. Coming from Google, your Google name is filled in, ready to keep or change. Changed your mind? Start over, and nothing is created.
+- **Clearer sign-in emails.** The code comes first, with one button to sign in or create your account.
+- Friendlier messages when a code has expired, a link has already been used, or Google sign-in doesn't go through.
+
 ## Version 2.11.1 — 2026-11-30
 
 - The home page now says there's no password to remember: you continue with Google, or with a code we email you.
