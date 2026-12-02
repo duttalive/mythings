@@ -2,6 +2,11 @@
 
 Versions are `MAJOR.MINOR.PATCH`: a new major (v1, v2) for big upgrades, minor (1.1.0) for features and bug fixes, patch (1.0.1) for small changes. This file is shown at [/changelog](https://mythings.dynocoder.com/changelog); `pnpm release` adds each new entry (see CLAUDE.md).
 
+## Version 2.13.0 — 2026-12-02
+
+- **Sign in with a code.** Sign-in emails now contain just a 6-digit code: type it into mythings and you're in. There's no link to tap, so the code works wherever you read your email, on your phone or your computer. Continue with Google works as before.
+- Sign-in links in older emails no longer work; they take you to the sign-in screen, where you can get a code.
+
 ## Version 2.12.0 — 2026-12-01
 
 One way in for everyone.
