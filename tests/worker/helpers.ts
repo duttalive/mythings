@@ -48,7 +48,12 @@ export function sessionCookie(res: Response): string {
 	return `mt_session=${match?.[1]}`;
 }
 
-export type SentMail = { to: string; subject: string; text: string };
+export type SentMail = {
+	to: string;
+	subject: string;
+	text: string;
+	html: string;
+};
 
 /** Emails the app sent to an address, newest first (the dev mailbox, which only answers local requests). */
 export async function mailTo(email: string): Promise<SentMail[]> {
@@ -71,15 +76,6 @@ export async function emailCode(email: string): Promise<string> {
 	const code = (await latestMail(email)).text.match(/code: (\d{6})/)?.[1];
 	expect(code).toBeTruthy();
 	return code as string;
-}
-
-/** The token from the link in the newest sign-in email to an address. */
-export async function emailLinkToken(email: string): Promise<string> {
-	const token = (await latestMail(email)).text.match(
-		/\/email-sign-in\?token=([\w-]+)/,
-	)?.[1];
-	expect(token).toBeTruthy();
-	return token as string;
 }
 
 /** Asks for a sign-in email; resolves to the challenge id. */

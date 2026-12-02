@@ -198,14 +198,10 @@ test("guide screenshots", async ({ page, browser }) => {
 	await expect(
 		other.getByRole("heading", { name: "Check your inbox" }),
 	).toBeVisible();
-	await other.goto(await fromMail(other, /\/email-sign-in\?token=[\w-]+/));
-	const linkButton = other.getByRole("button", {
-		name: "Continue",
-		exact: true,
-	});
-	await expect(linkButton).toBeVisible();
-	await shot(other, "email-link");
-	await linkButton.click();
+	await other
+		.getByLabel("6-digit code")
+		.fill(await fromMail(other, /code: (\d{6})/));
+	await other.getByRole("button", { name: "Continue", exact: true }).click();
 	await ready(other);
 
 	// --- The lists ---------------------------------------------------------------

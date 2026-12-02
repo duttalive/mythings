@@ -32,8 +32,6 @@ const MESSAGES: Record<string, string> = {
 	signups_closed: "This server isn't taking new accounts right now.",
 	wrong_code: "That code doesn't match. Check the email and try again.",
 	code_expired: "That code has expired. Send yourself a new one.",
-	link_expired:
-		"This link has expired or has already been used. Head back to sign in and we'll send a fresh one.",
 	signup_expired:
 		"Your sign-up timed out before it was finished. Start again and it'll only take a moment.",
 	email_failed: "We couldn't send the email just now. Please try again.",
@@ -124,7 +122,7 @@ export function AuthScreen({
 }
 
 /**
- * After the emailed code or link: someone with an account goes straight in;
+ * After the emailed code: someone with an account goes straight in;
  * someone new is asked their name, and only then is the account made.
  */
 export function useFinishSignIn(
@@ -314,8 +312,8 @@ function CodeStep({
 			intro={
 				<>
 					We sent a 6-digit code to{" "}
-					<strong className="text-[var(--fg)]">{email}</strong>. Enter it below,
-					or use the button in the email.
+					<strong className="text-[var(--fg)]">{email}</strong>. Enter it below
+					to continue.
 				</>
 			}
 		>

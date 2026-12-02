@@ -15,7 +15,6 @@ import { HomePage } from "../home/HomePage";
 import { applyTheme } from "../lib/theme";
 import { forgetPushSubscription } from "../push/notifications";
 import { clearCachedUser, loadCachedUser, saveCachedUser } from "./cachedUser";
-import { EmailLinkPage } from "./EmailLinkPage";
 import { LoginPage } from "./LoginPage";
 import { WelcomePage } from "./WelcomePage";
 
@@ -36,8 +35,8 @@ export function useAuth(): AuthContextValue {
 	return value;
 }
 
-// Pages the app itself doesn't have: signing in lands on Today. The last two
-// are from emails sent before 2.10.0.
+// Pages the app itself doesn't have: signing in lands on Today. The last
+// three are from emails sent before 2.13.0 (they now show sign-in).
 const AUTH_PATHS = new Set([
 	"/",
 	"/login",
@@ -149,14 +148,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
 		else delete document.documentElement.dataset.titles;
 	}, [oneLine]);
 
-	// A sign-in link works whether or not someone is signed in on this device
-	// (it may be opened on a device someone else uses).
-	if (
-		window.location.pathname === "/email-sign-in" &&
-		state.status !== "loading"
-	)
-		return <EmailLinkPage onSignedIn={signIn} />;
-	// So does the name step Google sends someone new to.
+	// The name step Google sends someone new to works whether or not someone
+	// is signed in on this device.
 	if (window.location.pathname === "/welcome" && state.status !== "loading")
 		return <WelcomePage onSignedIn={signIn} />;
 	// First visit to the home page: show it straight away instead of a blank

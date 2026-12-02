@@ -7,7 +7,6 @@ import {
 	api,
 	cookieFrom,
 	emailCode,
-	emailLinkToken,
 	emailSignup,
 	finishSignup,
 	mailTo,
@@ -41,11 +40,13 @@ describe("email sign-in", () => {
 		for (const mail of [signIn, finish]) {
 			// The same subject either way, so a glance at the inbox doesn't tell.
 			expect(mail?.subject).toMatch(/^\d{6} is your mythings code$/);
-			expect(mail?.text).toContain("/email-sign-in?token=");
 			expect(mail?.text).toMatch(/code: \d{6}/);
+			// A code only: no link to sign in with.
+			expect(mail?.text).not.toMatch(/https?:\/\//);
+			expect(mail?.html).not.toMatch(/<a /);
 		}
-		expect(signIn?.text).toContain("Sign in to mythings");
-		expect(finish?.text).toContain("Create your account");
+		expect(signIn?.text).toContain("to sign in");
+		expect(finish?.text).toContain("to create your free account");
 	});
 
 	it("signs in to an existing account with the code, without creating another", async () => {
@@ -60,34 +61,26 @@ describe("email sign-in", () => {
 		expect((await api("/me", { cookie: sessionCookie(res) })).status).toBe(200);
 	});
 
-	it("signs in with the link, which opening the page doesn't use up", async () => {
-		const email = uniqueEmail();
-		await startEmail(email);
-		const token = await emailLinkToken(email);
-		for (let i = 0; i < 2; i++) {
-			const link = await api("/auth/email/link", {
-				method: "POST",
-				body: { token },
-			});
-			expect(await link.json()).toEqual({ email });
-		}
-		const res = await verify({ token });
-		expect(res.status).toBe(200);
-		expect(await res.json()).toEqual({ needsName: true, email });
-
-		const again = await verify({ token });
-		expect(again.status).toBe(400);
-		expect(await again.json()).toEqual({ error: "link_expired" });
-	});
-
-	it("uses the code up once the link is used, and the other way round", async () => {
+	it("uses the code up once it signs in", async () => {
 		const email = uniqueEmail();
 		const challengeId = await startEmail(email);
 		const code = await emailCode(email);
-		const token = await emailLinkToken(email);
 		expect((await verify({ challengeId, code })).status).toBe(200);
-		expect((await verify({ token })).status).toBe(400);
-		expect((await verify({ challengeId, code })).status).toBe(400);
+		const again = await verify({ challengeId, code });
+		expect(again.status).toBe(400);
+		expect(await again.json()).toEqual({ error: "code_expired" });
+	});
+
+	it("has no sign-in link any more", async () => {
+		expect(
+			(
+				await api("/auth/email/link", {
+					method: "POST",
+					body: { token: "x".repeat(40) },
+				})
+			).status,
+		).toBe(404);
+		expect((await verify({ token: "x".repeat(40) })).status).toBe(400);
 	});
 
 	it("allows a few wrong codes, then uses the challenge up", async () => {
@@ -114,21 +107,19 @@ describe("email sign-in", () => {
 		const email = uniqueEmail();
 		const first = await startEmail(email);
 		const oldCode = await emailCode(email);
-		const oldToken = await emailLinkToken(email);
 		await skipEmailCooldown(email);
 		const second = await startEmail(email);
 		expect(second).not.toBe(first);
 		expect((await verify({ challengeId: first, code: oldCode })).status).toBe(
 			400,
 		);
-		expect((await verify({ token: oldToken })).status).toBe(400);
 		expect(
 			(await verify({ challengeId: second, code: await emailCode(email) }))
 				.status,
 		).toBe(200);
 	});
 
-	it("expires codes and links", async () => {
+	it("expires codes", async () => {
 		const email = uniqueEmail();
 		const challengeId = await startEmail(email);
 		await env.DB.prepare(
@@ -138,22 +129,17 @@ describe("email sign-in", () => {
 			.run();
 		const res = await verify({ challengeId, code: await emailCode(email) });
 		expect(await res.json()).toEqual({ error: "code_expired" });
-		const link = await verify({ token: await emailLinkToken(email) });
-		expect(await link.json()).toEqual({ error: "link_expired" });
 	});
 
-	it("keeps only hashes of the code and the link", async () => {
+	it("keeps only a hash of the code", async () => {
 		const email = uniqueEmail();
 		await startEmail(email);
 		const row = await env.DB.prepare(
-			"SELECT code_hash, link_hash FROM email_challenges WHERE email = ?",
+			"SELECT * FROM email_challenges WHERE email = ?",
 		)
 			.bind(email)
-			.first<{ code_hash: string; link_hash: string }>();
-		const code = await emailCode(email);
-		const token = await emailLinkToken(email);
-		expect(JSON.stringify(row)).not.toContain(code);
-		expect(JSON.stringify(row)).not.toContain(token);
+			.first();
+		expect(JSON.stringify(row)).not.toContain(await emailCode(email));
 	});
 
 	it("waits a minute between emails to one address", async () => {

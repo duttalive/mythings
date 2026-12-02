@@ -73,13 +73,12 @@ By continuing you agree to the Terms of Service and Privacy Policy, which are li
 
 **Step 2: the code**
 
-A **Check your inbox** screen shows the address we wrote to. The email has a 6-digit code and a **Create my account** button; either one works.
+A **Check your inbox** screen shows the address we wrote to. The email has a 6-digit code.
 
 ![The "Check your inbox" screen with a 6-digit code field, a Continue button, "send a new code" and "Use a different email"](docs/guide/signup-check-email.jpg)
 
-- **The code:** type or paste it into **6-digit code** and choose **Continue**. Handy when the email is on your phone and you're signing up on a computer.
-- **The button in the email:** opens a page that asks you to confirm with **Continue**, so nothing happens until you choose it. It works in any browser, not just the one you started in.
-- **Didn't get it?** Check your spam folder. After a short wait you can **send a new code**; only the newest code and link work.
+- Type or paste it into **6-digit code** and choose **Continue**. It works wherever you read the email, so you can open it on your phone and sign up on your computer.
+- **Didn't get it?** Check your spam folder. After a short wait you can **send a new code**; only the newest code works.
 - **Typed the wrong address?** Choose **Use a different email**.
 
 **Step 3: your name**
@@ -97,7 +96,7 @@ Choose **Create my account**, and you're in, on an empty Today:
 
 Good to know:
 
-- Codes and links work once, for a short while. A code also stops working after a few wrong tries; send a new one.
+- A code works once, for a short while, and stops working after a few wrong tries; send a new one.
 - If the email already has an account, the code simply signs you in, with no name step. The screens look the same either way: mythings never reveals which addresses have accounts.
 - If you ask for emails too often, you'll be asked to wait a little before trying again.
 - Never share a code. mythings will never ask you for one.
@@ -106,11 +105,7 @@ Good to know:
 
 **Signing in**
 
-Signing in is the same screen as signing up ([1.2](#12-creating-an-account)): choose **Continue with Google**, or enter your **Email**, choose **Continue with email**, and enter the code or use the button in the email. With an account already, there's no name step: you go straight in.
-
-Opening the button in the email shows whose sign-in it is, with a **Continue** button:
-
-![The page the button in the email opens: "Welcome to mythings. Continue as sam@example.com." with a Continue button](docs/guide/email-link.jpg)
+Signing in is the same screen as signing up ([1.2](#12-creating-an-account)): choose **Continue with Google**, or enter your **Email**, choose **Continue with email**, and enter the code from the email. With an account already, there's no name step: you go straight in.
 
 - After a long time you'll be asked to sign in again, even on a device you use every day.
 - While it's working, the button says what it's doing (**Sending your code…**, **Checking…**), and the same goes for unlocking.
@@ -1192,7 +1187,7 @@ Saved with your account, so the sidebar is the same on all your devices. Every v
 
 - **Signed in as** your email, with **Sign out**.
 - **Name:** change it and choose **Save** (greyed out until you've changed something). Leave it empty to remove your name.
-- **Sign in with email:** a code or link sent to your address. Always on.
+- **Sign in with email:** a code sent to your address. Always on.
 - **Sign in with Google:** **Connect Google…** or, once connected, which Google account it is and **Disconnect** ([1.4](#14-signing-in-with-google)).
 - **Sign out of all devices:** **Sign out everywhere…** signs out every device, including this one, after you confirm.
 
@@ -1359,7 +1354,7 @@ These work without signing in:
 
 **A keyboard shortcut doesn't work.** You may be typing in a field (press Escape first), or the browser may keep that combination for itself: install the app, or use the **g** shortcuts.
 
-**The sign-in code or link doesn't work.** It may have expired, already been used, or (for a code) been tried too many times; ask for a new one. Only the newest code and link work.
+**The sign-in code doesn't work.** It may have expired, already been used, or been tried too many times; ask for a new one. Only the newest code works.
 
 **Google says there's already a mythings account with my email.** Sign in with an emailed code, then choose **Connect Google…** in Settings → Account. See [1.4](#14-signing-in-with-google).
 

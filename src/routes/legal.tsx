@@ -9,7 +9,7 @@ import { BUSINESS, BUSINESS_LINE } from "../lib/business";
 
 export const LEGAL_CONTACT = "dutta@dynocoder.com";
 /** When the policies last changed. Update it with any change to their text. */
-export const LEGAL_UPDATED = "2026-12-01";
+export const LEGAL_UPDATED = "2026-12-02";
 
 const updated = new Date(`${LEGAL_UPDATED}T12:00:00Z`).toLocaleDateString(
 	undefined,
@@ -180,10 +180,9 @@ export function PrivacyPage() {
 					user-agent string (which says the browser and operating system).
 				</li>
 				<li>
-					<strong>Sign-in codes and links:</strong> while an emailed code and
-					link are waiting to be used, hashes of them, their expiry, the email
-					they were sent to and your time zone. They expire shortly after
-					they're sent.
+					<strong>Sign-in codes:</strong> while an emailed code is waiting to be
+					used, a hash of it, its expiry, the email it was sent to and your time
+					zone. It expires shortly after it's sent.
 				</li>
 				<li>
 					<strong>Unfinished sign-ups:</strong> if you're new, between
@@ -234,9 +233,9 @@ export function PrivacyPage() {
 					set.
 				</li>
 				<li>
-					To send account emails: the sign-in codes and links you ask for when
-					you sign up or sign in, or confirm a change to encryption. We don't
-					send newsletters or marketing.
+					To send account emails: the sign-in codes you ask for when you sign up
+					or sign in, or confirm a change to encryption. We don't send
+					newsletters or marketing.
 				</li>
 				<li>
 					To keep the service secure: limiting repeated sign-in and sign-up
@@ -320,11 +319,11 @@ export function PrivacyPage() {
 
 			<h2>Security</h2>
 			<p>
-				Connections are encrypted (HTTPS). Sign-in codes, email links and
-				session tokens are stored only as hashes, and your encryption passphrase
-				never leaves your device. You can also turn on end-to-end encryption and
-				a passcode for each device. No system is perfectly secure; if something
-				goes wrong that affects your data, we'll tell you.
+				Connections are encrypted (HTTPS). Sign-in codes and session tokens are
+				stored only as hashes, and your encryption passphrase never leaves your
+				device. You can also turn on end-to-end encryption and a passcode for
+				each device. No system is perfectly secure; if something goes wrong that
+				affects your data, we'll tell you.
 			</p>
 
 			<h2>Children</h2>

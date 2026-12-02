@@ -30,15 +30,6 @@ export async function emailCode(page: Page, email: string): Promise<string> {
 	return code as string;
 }
 
-/** The link in the newest sign-in email to an address, as a path. */
-export async function emailLink(page: Page, email: string): Promise<string> {
-	const link = (await latestMail(page, email)).match(
-		/\/email-sign-in\?token=[\w-]+/,
-	)?.[0];
-	expect(link).toBeTruthy();
-	return link as string;
-}
-
 /** Signs in (or up) from the login page with an emailed code. */
 export async function signInWithCode(page: Page, email: string): Promise<void> {
 	await page.goto("/today");

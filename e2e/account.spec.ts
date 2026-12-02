@@ -1,7 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import {
 	emailCode,
-	emailLink,
 	expectReady,
 	giveName,
 	open,
@@ -39,31 +38,29 @@ test("signing in by email: the code, resending, and a different email", async ({
 	await expect(page).toHaveURL(/\/today$/);
 });
 
-test("the emailed link signs in only when its button is pressed, once", async ({
+test("sign-in emails carry only a code, and old sign-in links lead to sign-in", async ({
 	page,
-	browser,
 }) => {
 	const email = await signUp(page);
 	await page.context().clearCookies();
 	await page.goto("/today");
 	await page.getByLabel("Email").fill(email);
 	await page.getByRole("button", { name: "Continue with email" }).click();
-	const link = await emailLink(page, email);
+	await expect(
+		page.getByText("We sent a 6-digit code to", { exact: false }),
+	).toBeVisible();
+	const res = await page.request.get(
+		`/api/dev/mail?to=${encodeURIComponent(email)}`,
+	);
+	const [mail] = (await res.json()) as { text: string }[];
+	expect(mail?.text).toMatch(/code: \d{6}/);
+	expect(mail?.text).not.toMatch(/https?:\/\//);
 
-	// Opened in another browser (as from a phone's mail app), it still works.
-	const other = await browser.newPage();
-	await other.goto(link);
-	await expect(other.getByText(`Continue as ${email}`)).toBeVisible();
-	await other.reload();
-	await other.getByRole("button", { name: "Continue", exact: true }).click();
-	await expectReady(other);
-	await expect(other).toHaveURL(/\/today$/);
-
-	await page.goto(link);
-	await expect(page.getByRole("alert")).toContainText("expired");
-	await page.goto("/email-sign-in");
-	await expect(page.getByRole("alert")).toContainText("incomplete");
-	await other.close();
+	// A link from an email sent before codes-only shows the sign-in screen.
+	await page.goto("/email-sign-in?token=an-old-link-from-before-2-13-0");
+	await expect(
+		page.getByRole("heading", { name: "Welcome to mythings" }),
+	).toBeVisible();
 });
 
 test("the changelog is public and the app shows its version", async ({

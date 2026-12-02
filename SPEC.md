@@ -67,7 +67,7 @@ mythings/
 │  ├─ index.ts             # Hono app, routes, DO export
 │  ├─ auth.ts              # auth config, logout, session middleware
 │  ├─ oauth.ts / google.ts # Continue with Google (OpenID Connect); dev-oidc.ts is a local stand-in for tests
-│  ├─ email-signin.ts      # sign-in and sign-up by emailed link or code
+│  ├─ email-signin.ts      # sign-in and sign-up by emailed code
 │  ├─ user-store.ts        # UserStore Durable Object
 │  ├─ db/migrations/       # D1 migrations
 │  └─ do-migrations.ts     # SQLite schema migrations inside the DO
@@ -361,9 +361,8 @@ The Worker authenticates `GET /api/sync/ws` (session + same-origin `Origin`), th
 
 | Method | Path                       | Purpose                                                                                             |
 | ------ | -------------------------- | --------------------------------------------------------------------------------------------------- |
-| POST   | `/auth/email/start`        | `{email, name?, tz?}` → 202 `{challengeId}`; emails a sign-in link (`/email-sign-in?token=`) and a 6-digit code. Same answer and work for any address (2.10.0) |
-| POST   | `/auth/email/link`         | `{token}` → `{email}` for the page the link opens (doesn't use the link)                            |
-| POST   | `/auth/email/verify`       | `{token}` or `{challengeId, code}` → `{user}` (signed in, replacing any current session), or for an address with no account `{needsName, email}` and a pending sign-up (2.12.0; needs `SIGNUPS_OPEN`) |
+| POST   | `/auth/email/start`        | `{email, name?, tz?}` → 202 `{challengeId}`; emails a 6-digit code (no link since 2.13.0). Same answer and work for any address (2.10.0) |
+| POST   | `/auth/email/verify`       | `{challengeId, code}` → `{user}` (signed in, replacing any current session), or for an address with no account `{needsName, email}` and a pending sign-up (2.12.0; needs `SIGNUPS_OPEN`) |
 | GET    | `/auth/signup`             | the pending sign-up in this browser: `{email, nameHint, google}` (404 `signup_expired`)           |
 | POST   | `/auth/signup`             | `{name}` (required) → creates the account (connecting Google if that's how they came), signs in    |
 | DELETE | `/auth/signup`             | "Start over": forgets the pending sign-up                                                           |
@@ -389,12 +388,12 @@ The Worker authenticates `GET /api/sync/ws` (session + same-origin `Origin`), th
 | DELETE | `/push/subscribe`          | remove it                                                                                           |
 
 **Auth:**
-- Sign-in and sign-up by email (2.10.0): one email carries a link and a 6-digit code (`worker/email-signin.ts`, D1 `email_challenges`, one row per address; asking again replaces it). Only hashes are stored (the code hashed with its challenge id). Both work once, for 15 minutes; a code allows 5 tries, counted before comparing, then the challenge is deleted. The link's page only shows the email (`/auth/email/link`); a button posts the token, so scanners and prefetching can't use it up. An unknown address gets a "finish creating your account" email (or, with sign-ups closed, a "no account" email); the response is the same. Accounts have no password (`password_hash` = `!`; passwords were retired in 2.11.0, migration `0008`).
-- One sign-in screen (2.12.0): `/login` and `/signup` are the same page. Someone with no account who verifies an emailed code or link, or comes back from Google, gets a pending sign-up (`worker/signup.ts`, D1 `signup_tickets`, hash of a `__Host-mt_signup` cookie, 30 minutes) instead of an account; the account is made only when they give a name (`POST /auth/signup`). Google's name is suggested (`nameHint`); Google sign-ups land on `/welcome`.
+- Sign-in and sign-up by email (2.10.0; code only since 2.13.0, migration `0010`): the email carries a 6-digit code and nothing to click (`worker/email-signin.ts`, D1 `email_challenges`, one row per address; asking again replaces it). Only a hash is stored (the code hashed with its challenge id). It works once, for 15 minutes, and allows 5 tries, counted before comparing, then the challenge is deleted. `/email-sign-in` links in older emails just show sign-in. An unknown address gets a "finish creating your account" email (or, with sign-ups closed, a "no account" email); the response is the same. Accounts have no password (`password_hash` = `!`; passwords were retired in 2.11.0, migration `0008`).
+- One sign-in screen (2.12.0): `/login` and `/signup` are the same page. Someone with no account who verifies an emailed code, or comes back from Google, gets a pending sign-up (`worker/signup.ts`, D1 `signup_tickets`, hash of a `__Host-mt_signup` cookie, 30 minutes) instead of an account; the account is made only when they give a name (`POST /auth/signup`). Google's name is suggested (`nameHint`); Google sign-ups land on `/welcome`.
 - Recent sign-in: changing encryption keys needs a session under 10 minutes old (`requireRecentSignIn`, `worker/session.ts`); otherwise `403 reauth_required` and the app has the person confirm with an emailed code (`ConfirmByEmail`), which replaces the session.
 - Continue with Google (2.11.0, `worker/oauth.ts`, `worker/google.ts`): server-side OpenID Connect authorization code flow with PKCE; no Google script on our pages. Scopes `openid email profile`. The ID token is verified with `jose` against Google's JWKS (`iss` accounts.google.com, `aud` = `GOOGLE_CLIENT_ID`, `nonce`, `email_verified`). D1 `identities (provider, subject)` ties Google's `sub` to an account. Signing in: a known `sub` signs in; otherwise an existing account with the same email is linked only if Google is authoritative for it (`@gmail.com`/`@googlemail.com`, or an `hd` claim), else `google_email_in_use` (sign in by email, then connect in Settings); otherwise a pending sign-up and the name step at `/welcome`. Connecting from Settings needs a recent sign-in; a `sub` belongs to one account (`google_taken`). With `GOOGLE_CLIENT_ID=fake` and `DEV_MAILBOX=true`, `worker/dev-oidc.ts` stands in for Google (loopback only); the test servers set this (`scripts/test-dev-vars.sh`).
 - Sessions: a random 32-byte token in an `HttpOnly; Secure; SameSite=Lax` cookie; store only its SHA-256 in D1; 30-day sliding expiry, and at most 180 days after sign-in.
-- Rate limits (Workers Rate Limiting binding, `wrangler.jsonc`): sign-in emails 5/min per IP and per address (`SIGNUP_LIMITER`); checking codes and links 5/min per IP (`LOGIN_LIMITER`).
+- Rate limits (Workers Rate Limiting binding, `wrangler.jsonc`): sign-in emails 5/min per IP and per address (`SIGNUP_LIMITER`); checking codes 5/min per IP (`LOGIN_LIMITER`).
 - Longer limits in D1 (`worker/limits.ts`): sign-in emails to one address at most once a minute and 5 times a day.
 - Check `Origin` against `APP_ORIGIN` on state-changing requests and on the WS upgrade.
 - _Single-user alternative:_ put the whole app behind **Cloudflare Access** and derive the user from the email claim of the `Cf-Access-Jwt-Assertion` JWT, verified against the team's certs (`ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`). Make this switchable with `AUTH_MODE=password|access`.

@@ -51,7 +51,7 @@ corepack pnpm db:migrate:local
 corepack pnpm dev
 ```
 
-Open http://localhost:5173 and sign up. Locally, emails aren't sent: read the sign-in code (or open the link) at http://localhost:5173/api/dev/mail.
+Open http://localhost:5173 and sign up. Locally, emails aren't sent: read the sign-in code at http://localhost:5173/api/dev/mail.
 
 For reminders while developing, add a VAPID key pair to `.dev.vars`:
 
@@ -71,7 +71,7 @@ Variables are set in `wrangler.jsonc` under `vars`. `.dev.vars` overrides them l
 | `AUTH_MODE`                        | `password` (built-in accounts: emailed codes and Google) or `access` (behind Cloudflare Access).          |
 | `GOOGLE_CLIENT_ID`                 | Optional: an OAuth web client ID for "Continue with Google". Empty hides the button.                     |
 | `SIGNUPS_OPEN`                     | `"true"` to allow new accounts (the hosted instance is open). Set `"false"` for a private instance.       |
-| `MAIL_FROM`                        | Sender address for sign-in emails: codes and links (Cloudflare Email Sending).                            |
+| `MAIL_FROM`                        | Sender address for sign-in emails with codes (Cloudflare Email Sending).                                  |
 | `VAPID_SUBJECT`                    | A `mailto:` or `https:` contact for push services.                                                        |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` | Required in `access` mode, e.g. `myteam.cloudflareaccess.com` and the Access application's AUD tag.       |
 | `DEV_MAILBOX`                      | `"true"` only in local development: emails are kept in memory and shown at `/api/dev/mail`.               |

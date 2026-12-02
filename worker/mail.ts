@@ -34,38 +34,24 @@ export async function sendMail(env: Env, mail: Mail): Promise<void> {
 	});
 }
 
-const escapeHtml = (s: string) =>
-	s.replace(
-		/[&<>"']/g,
-		(c) =>
-			({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-				c
-			] as string,
-	);
-
 const page = (
 	heading: string,
 	intro: string,
 	code: string,
-	button: { url: string; label: string },
 	footer: string,
 ) => `<!doctype html><html><body style="margin:0;padding:24px;background:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#1d1d1f">
 <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:32px">
 <tr><td>
 <h1 style="margin:0 0 16px;font-size:20px">${heading}</h1>
 <p style="margin:0 0 20px;line-height:1.5">${intro}</p>
-<p style="margin:0 0 24px;font-size:32px;font-weight:700;letter-spacing:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${code}</p>
-<p style="margin:0 0 28px"><a href="${button.url}" style="display:inline-block;background:#2f63e6;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${button.label}</a></p>
+<p style="margin:0 0 28px;font-size:32px;font-weight:700;letter-spacing:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${code}</p>
 <p style="margin:0;font-size:13px;color:#5f5f64;line-height:1.5">${footer}</p>
 </td></tr></table></body></html>`;
 
-/**
- * Signing in by email: a code and a link, either of which works once, for
- * 15 minutes (EMAIL_CHALLENGE_TTL_MS).
- */
-export function signInMail(to: string, link: string, code: string): Mail {
+/** Signing in by email: a code that works once, for 15 minutes (EMAIL_CHALLENGE_TTL_MS). */
+export function signInMail(to: string, code: string): Mail {
 	const intro =
-		"Enter this code to sign in to mythings, or use the button below. It works once and expires in 15 minutes.";
+		"Enter this code in mythings to sign in. It works once and expires in 15 minutes.";
 	const footer =
 		"Didn't ask for this? You can safely ignore this email: no one can sign in without the code. Never share it. mythings will never ask you for it.";
 	return {
@@ -75,24 +61,15 @@ export function signInMail(to: string, link: string, code: string): Mail {
 
 ${intro}
 
-Sign in to mythings:
-${link}
-
 ${footer}`,
-		html: page(
-			"Your sign-in code",
-			intro,
-			code,
-			{ url: escapeHtml(link), label: "Sign in to mythings" },
-			footer,
-		),
+		html: page("Your sign-in code", intro, code, footer),
 	};
 }
 
 /** Like signInMail, for an address with no account yet: the person creates one next. */
-export function finishSignupMail(to: string, link: string, code: string): Mail {
+export function finishSignupMail(to: string, code: string): Mail {
 	const intro =
-		"Enter this code to create your free mythings account, or use the button below. It works once and expires in 15 minutes.";
+		"Enter this code in mythings to create your free account. It works once and expires in 15 minutes.";
 	const footer =
 		"Didn't ask for this? Ignore this email and no account will be made. Never share this code. mythings will never ask you for it.";
 	return {
@@ -102,17 +79,8 @@ export function finishSignupMail(to: string, link: string, code: string): Mail {
 
 ${intro}
 
-Create your account:
-${link}
-
 ${footer}`,
-		html: page(
-			"Welcome to mythings",
-			intro,
-			code,
-			{ url: escapeHtml(link), label: "Create my account" },
-			footer,
-		),
+		html: page("Welcome to mythings", intro, code, footer),
 	};
 }
 

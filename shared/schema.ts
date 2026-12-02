@@ -30,8 +30,6 @@ export const nameSchema = z
 	.max(100, "Use at most 100 characters")
 	.regex(/^[^\p{Cc}]*$/u, "Remove the special characters");
 
-const tokenSchema = z.string().min(20).max(200);
-
 /**
  * Sign-in or sign-up by email: we email a link and a code. `name` comes from
  * the sign-up form and is used only if the account is new.
@@ -42,20 +40,14 @@ export const emailStartSchema = z.object({
 	tz: timeZoneSchema.optional(),
 });
 
-/** Opening the emailed link: which email it signs in to (doesn't use it up). */
-export const emailLinkSchema = z.object({ token: tokenSchema });
-
-/** Finishing with the emailed link's token, or with the code typed in. */
-export const emailVerifySchema = z.union([
-	z.object({ token: tokenSchema }),
-	z.object({
-		challengeId: z.string().min(20).max(64),
-		code: z
-			.string()
-			.trim()
-			.regex(/^\d{6}$/, "Enter the 6-digit code"),
-	}),
-]);
+/** Finishing with the code typed in. */
+export const emailVerifySchema = z.object({
+	challengeId: z.string().min(20).max(64),
+	code: z
+		.string()
+		.trim()
+		.regex(/^\d{6}$/, "Enter the 6-digit code"),
+});
 
 const wrappedKeySchema = z.string().min(40).max(200);
 /** A random salt for the encryption passphrase, base64. */

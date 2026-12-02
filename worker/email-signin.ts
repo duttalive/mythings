@@ -1,17 +1,13 @@
-// Signing in, and signing up, by email (SPEC §8). One email carries a link
-// and a six-digit code; either one signs in, creating the account the first
-// time. Nothing here reveals whether an address has an account.
+// Signing in, and signing up, by email (SPEC §8): we email a 6-digit code,
+// and typing it in signs in (or, for someone new, leads to the name step).
+// Nothing here reveals whether an address has an account.
 
 import { Hono } from "hono";
 import { ulid } from "ulid";
-import {
-	emailLinkSchema,
-	emailStartSchema,
-	emailVerifySchema,
-} from "../shared/schema";
+import { emailStartSchema, emailVerifySchema } from "../shared/schema";
 import { findUserByEmail } from "./accounts";
 import { clientIp, limit, limitAddress } from "./auth";
-import { randomToken, sha256Hex } from "./crypto";
+import { sha256Hex } from "./crypto";
 import { ApiError, readJson } from "./http";
 import { countEmail } from "./limits";
 import {
@@ -27,7 +23,7 @@ import { type AppEnv, toMe } from "./types";
 
 type Env = AppEnv["Bindings"];
 
-/** How long an emailed link and code work. */
+/** How long an emailed code works. */
 export const EMAIL_CHALLENGE_TTL_MS = 15 * 60 * 1000;
 /** Wrong codes before the challenge is used up (a new email is needed). */
 export const MAX_CODE_ATTEMPTS = 5;
@@ -53,7 +49,7 @@ const codeHash = (challengeId: string, code: string) =>
 	sha256Hex(`${challengeId}:${code}`);
 
 /**
- * Emails a link and a code. Answers 202 with the challenge's id (which the
+ * Emails a 6-digit code. Answers 202 with the challenge's id (which the
  * code is checked against) whether or not the address has an account, and
  * does the same work either way. Asking again replaces the challenge.
  */
@@ -71,17 +67,16 @@ emailSignIn.post("/start", async (c) => {
 
 	const id = ulid();
 	const code = newCode();
-	const token = randomToken();
 	const now = Date.now();
 	await c.env.DB.batch([
 		c.env.DB.prepare("DELETE FROM email_challenges WHERE expires_at <= ?").bind(
 			now,
 		),
 		c.env.DB.prepare(
-			`INSERT INTO email_challenges (id, email, name, tz, code_hash, link_hash, attempts, expires_at, created_at)
-			 VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)
+			`INSERT INTO email_challenges (id, email, name, tz, code_hash, attempts, expires_at, created_at)
+			 VALUES (?, ?, ?, ?, ?, 0, ?, ?)
 			 ON CONFLICT(email) DO UPDATE SET id = excluded.id, name = excluded.name,
-			   tz = excluded.tz, code_hash = excluded.code_hash, link_hash = excluded.link_hash,
+			   tz = excluded.tz, code_hash = excluded.code_hash,
 			   attempts = 0, expires_at = excluded.expires_at, created_at = excluded.created_at`,
 		).bind(
 			id,
@@ -89,17 +84,15 @@ emailSignIn.post("/start", async (c) => {
 			name || null,
 			tz ?? "UTC",
 			await codeHash(id, code),
-			await sha256Hex(token),
 			now + EMAIL_CHALLENGE_TTL_MS,
 			now,
 		),
 	]);
 
-	const link = `${c.env.APP_ORIGIN}/email-sign-in?token=${encodeURIComponent(token)}`;
 	const mail: Mail = existing
-		? signInMail(email, link, code)
+		? signInMail(email, code)
 		: signupsOpen
-			? finishSignupMail(email, link, code)
+			? finishSignupMail(email, code)
 			: noAccountMail(email);
 	try {
 		await sendMail(c.env, mail);
@@ -116,27 +109,8 @@ type Challenge = {
 	name: string | null;
 	tz: string;
 	code_hash: string;
-	link_hash: string;
 	attempts: number;
 };
-
-async function findByLink(env: Env, token: string): Promise<Challenge> {
-	const row = await env.DB.prepare(
-		"SELECT * FROM email_challenges WHERE link_hash = ? AND expires_at > ?",
-	)
-		.bind(await sha256Hex(token), Date.now())
-		.first<Challenge>();
-	if (!row) throw new ApiError(400, "link_expired");
-	return row;
-}
-
-/** The page the link opens asks which email it's for. It doesn't use the link up. */
-emailSignIn.post("/link", async (c) => {
-	const { token } = await readJson(c, emailLinkSchema);
-	await limit(c.env.LOGIN_LIMITER, clientIp(c), "email-link");
-	const { email } = await findByLink(c.env, token);
-	return c.json({ email });
-});
 
 /**
  * Checks a typed code. Each try counts, before the comparison, so parallel
@@ -172,7 +146,7 @@ async function checkCode(
 }
 
 /**
- * Signs in with the link's token or the typed code. For an address with no
+ * Signs in with the typed code. For an address with no
  * account (while sign-ups are open), answers `needsName` and holds the
  * sign-up until a name is given (worker/signup.ts). Signed in already, this
  * replaces that session with a new one, which counts as signing in again
@@ -183,18 +157,14 @@ emailSignIn.post("/verify", async (c) => {
 	const ip = clientIp(c);
 	await limit(c.env.LOGIN_LIMITER, ip, "email-verify");
 
-	const challenge =
-		"token" in body
-			? await findByLink(c.env, body.token)
-			: await checkCode(c.env, body.challengeId, body.code);
+	const challenge = await checkCode(c.env, body.challengeId, body.code);
 	// Used up before signing in, so it can't be used twice at once.
 	const claimed = await c.env.DB.prepare(
 		"DELETE FROM email_challenges WHERE id = ?",
 	)
 		.bind(challenge.id)
 		.run();
-	if (claimed.meta.changes !== 1)
-		throw new ApiError(400, "token" in body ? "link_expired" : "code_expired");
+	if (claimed.meta.changes !== 1) throw new ApiError(400, "code_expired");
 
 	const user = await findUserByEmail(c.env, challenge.email);
 	if (!user) {
